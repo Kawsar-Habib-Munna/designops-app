@@ -25,6 +25,7 @@ import ApprovalsTab, { type DecideKind } from './ApprovalsTab';
 import AccountantCard from './AccountantCard';
 import OverviewCharts from './OverviewCharts';
 import SourceOfMoney from './SourceOfMoney';
+import ConfirmPaymentModal from './ConfirmPaymentModal';
 import { Columns, Donut, OTHER, RankColumns, SLOT, VizCard, VizRow } from './viz';
 import PayrollTab from './PayrollTab';
 import StatementPreview, { type StatementDoc } from './StatementPreview';
@@ -75,6 +76,7 @@ export default function AccountsApp({ variant }: { variant: 'admin' | 'desk' }) 
   const [copied, setCopied] = useState(false);
   const [preview, setPreview] = useState<StatementDoc | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmInv, setConfirmInv] = useState<string | null>(null); // the payment request an admin is confirming
   const tell = (m: string) => {
     setNotice(m);
     window.setTimeout(() => setNotice(null), 3200);
@@ -100,6 +102,7 @@ export default function AccountsApp({ variant }: { variant: 'admin' | 'desk' }) 
     if (variant === 'desk' && !data.member) router.replace('/dashboard');
   }, [data, router, variant]);
 
+  const canConfirm = variant === 'admin' && !!data?.isAdmin;
   const today = todayISO();
   const thisMonth = today.slice(0, 7);
   const calc = data ? buildCalc(data, today) : null;
@@ -405,7 +408,7 @@ export default function AccountsApp({ variant }: { variant: 'admin' | 'desk' }) 
                   </div>
                   <div className="ac-scroll">
                     <table className="ac-table">
-                      <thead><tr><th>Invoice</th><th>Client</th><th>Project</th><th>Due</th><th>Status</th><th className="ac-r">Amount</th></tr></thead>
+                      <thead><tr><th>Invoice</th><th>Client</th><th>Project</th><th>Due</th><th>Status</th><th className="ac-r">Amount</th>{canConfirm && <th />}</tr></thead>
                       <tbody>
                         {calc.openRows.map((i) => {
                           const late = i.status === 'pending' && i.due_date && i.due_date < today ? daysBetween(today, i.due_date) : 0;
@@ -417,6 +420,7 @@ export default function AccountsApp({ variant }: { variant: 'admin' | 'desk' }) 
                               <td>{i.due_date ? formatDateLong(i.due_date) : '-'}</td>
                               <td><span className={`ac-status${late ? ' late' : ''}`}>{i.status === 'processing' ? 'Awaiting check' : late ? `${late} day${late === 1 ? '' : 's'} late` : 'Pending'}</span></td>
                               <td className="ac-r tabular ac-strong">{formatMoney(i.amount, i.currency)}</td>
+                              {canConfirm && <td className="ac-r ac-nowrap"><button type="button" className="ac-btn" onClick={() => setConfirmInv(i.id)}>Confirm payment</button></td>}
                             </tr>
                           );
                         })}
@@ -535,6 +539,12 @@ export default function AccountsApp({ variant }: { variant: 'admin' | 'desk' }) 
       </main>
 
       {notice && <div className="ac-toast">{notice}</div>}
+      {canConfirm && confirmInv && data && (() => {
+        const inv = data.invoices.find((x) => x.id === confirmInv);
+        if (!inv) return null;
+        const submission = data.payments.filter((p) => p.invoice_id === inv.id && !p.confirmed_at).slice(-1)[0] ?? null;
+        return <ConfirmPaymentModal invoice={inv} submission={submission} userId={user?.id ?? null} audit={audit} onClose={() => setConfirmInv(null)} onDone={async (m) => { setConfirmInv(null); tell(m); await load(); }} />;
+      })()}
       {showAdd && data && (
         <div className="ac-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowAdd(false); }}>
           <div className="ac-modal" role="dialog" aria-modal="true" aria-label="Add expense">

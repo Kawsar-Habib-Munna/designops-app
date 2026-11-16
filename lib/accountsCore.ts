@@ -17,6 +17,7 @@ export type InvoiceRow = {
   description: string | null;
   payment_type: string;
   project_id: string;
+  client_id?: string | null;
   projects: { name: string } | { name: string }[] | null;
   clients: { company_name: string; primary_contact: string | null } | { company_name: string; primary_contact: string | null }[] | null;
 };
@@ -361,7 +362,7 @@ export async function fetchAccounts(): Promise<AccountsData> {
   const isAdmin = !!prof.is_admin;
   const isAccountant = !!prof.is_accountant;
   const [inv, pay, exp, prj, fx, bud, rec, aud, pSlip, pLed, pStaff, pRound] = await Promise.all([
-    supabase.from('invoices').select('id, request_number, amount, currency, status, due_date, description, payment_type, project_id, projects(name), clients(company_name, primary_contact)'),
+    supabase.from('invoices').select('id, request_number, amount, currency, status, due_date, description, payment_type, project_id, client_id, projects(name), clients(company_name, primary_contact)'),
     supabase.from('payments').select('id, invoice_id, amount, payment_date, confirmed_at, payment_method, transaction_id'),
     supabase.from('expenses').select(EXP_COLS + ', approval, round_id').order('expense_date', { ascending: false }),
     supabase.from('projects').select('id, name').order('name'),
