@@ -2802,3 +2802,26 @@ drop policy if exists "team can update hero_showcase" on hero_showcase;
 create policy "team can update hero_showcase" on hero_showcase for update using (public.is_team_member());
 drop policy if exists "team can delete hero_showcase" on hero_showcase;
 create policy "team can delete hero_showcase" on hero_showcase for delete using (public.is_team_member());
+
+-- Advance payments to team members (paid now, taken back from the next payslips).
+create table if not exists salary_advances (
+  id uuid default gen_random_uuid() primary key,
+  staff_id uuid not null references staff_salaries(id) on delete cascade,
+  amount numeric not null check (amount > 0),
+  repaid numeric not null default 0,
+  advance_date date not null default current_date,
+  note text,
+  expense_id uuid references expenses(id) on delete set null,
+  created_by uuid references profiles(id),
+  created_at timestamptz default now()
+);
+alter table salary_advances enable row level security;
+drop policy if exists "accounts view salary_advances" on salary_advances;
+drop policy if exists "accounts insert salary_advances" on salary_advances;
+drop policy if exists "accounts update salary_advances" on salary_advances;
+drop policy if exists "accounts delete salary_advances" on salary_advances;
+create policy "accounts view salary_advances" on salary_advances for select using (public.is_team_member());
+create policy "accounts insert salary_advances" on salary_advances for insert with check (public.accounts_can_edit());
+create policy "accounts update salary_advances" on salary_advances for update using (public.accounts_can_edit()) with check (public.accounts_can_edit());
+create policy "accounts delete salary_advances" on salary_advances for delete using (public.accounts_can_edit());
+alter table payslips add column if not exists advance_deducted numeric not null default 0;

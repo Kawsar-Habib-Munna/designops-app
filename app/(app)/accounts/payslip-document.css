@@ -1,0 +1,96 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+/* The payslip document (Accounts > Payroll > Payslip): a header, one row of key facts, one earnings table, and the
+   payment / receive details side by side. Plain tables only, so the PDF draws the same as the screen. */
+.receipt-document .ps-meta { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 26px; }
+.receipt-document .ps-meta td { padding: 0 14px 0 0; vertical-align: top; }
+.receipt-document .ps-k { margin-bottom: 6px; font-size: 10.5px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rd-cap, #7a7a85); }
+.receipt-document .ps-v { font-size: 15px; font-weight: 700; line-height: 1.35; color: #111; word-break: break-word; }
+.receipt-document .ps-v.ps-paid { color: #1a8a5a; }
+.receipt-document .ps-v.ps-due { color: #a97a00; }
+
+.receipt-document .ps-table { width: 100%; border-collapse: collapse; font-size: 14px; border: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-table thead th { padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--rd-cap, #7a7a85); background: var(--rd-shade, #f5f5f8); border-bottom: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-table td { padding: 14px 16px; color: #1a1a1a; border-bottom: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-r { text-align: right; white-space: nowrap; }
+.receipt-document .ps-table td.ps-r { font-weight: 600; }
+.receipt-document .ps-sub { margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--rd-cap, #7a7a85); }
+.receipt-document .ps-minus { color: #b3362b; }
+.receipt-document .ps-table tr.ps-gross td { font-weight: 700; background: var(--rd-shade, #f5f5f8); }
+.receipt-document .ps-table tr.ps-net td { padding: 17px 16px; border-bottom: none; border-top: 1px solid var(--rd-line, #e3e3e8); font-size: 17px; font-weight: 600; }
+.receipt-document .ps-table tr.ps-net td.ps-r { color: #111; font-size: 19px; }
+
+.receipt-document .ps-pay { width: 100%; margin-top: 26px; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+.receipt-document .ps-pay thead th { padding: 0 0 8px; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--rd-cap, #7a7a85); }
+.receipt-document .ps-pay thead th:first-child, .receipt-document .ps-pay > tbody > tr > td:first-child { padding-right: 12px; }
+.receipt-document .ps-pay thead th:last-child, .receipt-document .ps-pay > tbody > tr > td:last-child { padding-left: 12px; }
+.receipt-document .ps-pay > tbody > tr > td { padding-top: 0; padding-bottom: 0; vertical-align: top; }
+.receipt-document .ps-kv { width: 100%; border-collapse: collapse; font-size: 13.5px; border: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-kv th { width: 40%; padding: 10px 14px; text-align: left; font-weight: 600; color: var(--rd-label, #4a4a55); background: var(--rd-shade, #f5f5f8); border-bottom: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-kv td { padding: 10px 14px; color: #1a1a1a; word-break: break-word; border-bottom: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-kv tr:last-child th, .receipt-document .ps-kv tr:last-child td { border-bottom: none; }
+
+.receipt-document .ps-note { margin: 26px 0 0; font-size: 12px; line-height: 1.6; color: var(--rd-cap, #7a7a85); }
+
+/* ---- payslip, second pass: fits the width of the screen and one A4 page ---- */
+.rpm-sheet .receipt-document .rd-card.ps-card { padding: 30px 28px 24px; }
+.receipt-document .ps-card .rd3-rule { margin: 18px 0 20px; }
+.receipt-document .ps-title { display: table-cell; vertical-align: top; text-align: right; white-space: nowrap; }
+.receipt-document .ps-title > span { display: block; }
+.receipt-document .ps-title-k { font-size: 11px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; color: var(--rd-cap, #7a7a85); }
+.receipt-document .ps-title-month { margin-top: 4px; font-size: 26px; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; color: #111; }
+.receipt-document .ps-title-by { margin-top: 5px; font-size: 12px; color: var(--rd-cap, #7a7a85); }
+
+.receipt-document .ps-card .ps-meta { margin-bottom: 20px; padding: 0; border: 1px solid var(--rd-line, #e3e3e8); border-radius: 0; background: var(--rd-shade, #f5f5f8); border-collapse: separate; border-spacing: 0; }
+.receipt-document .ps-card .ps-meta td { padding: 14px 16px; }
+.receipt-document .ps-card .ps-meta td + td { border-left: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-card .ps-v { font-size: 14px; }
+
+.receipt-document .ps-table thead th.ps-r { text-align: right; }
+.receipt-document .ps-card .ps-table td { padding: 11px 16px; }
+.receipt-document .ps-card .ps-table thead th { padding: 10px 16px; }
+.receipt-document .ps-card .ps-table tr.ps-net td { padding: 14px 16px; }
+
+.receipt-document .ps-card .ps-pay { margin-top: 20px; }
+.receipt-document .ps-card .ps-kv th, .receipt-document .ps-card .ps-kv td { padding: 9px 14px; }
+.receipt-document .ps-card .ps-note { margin-top: 20px; }
+.receipt-document .ps-card .rd3-thanks { margin-top: 18px; padding-top: 14px; }
+@media (max-width: 640px) { .rpm-sheet .receipt-document .rd-card.ps-card { padding: 22px 14px; } }
+
+/* ---- payslip: smaller type ---- */
+.receipt-document .ps-card .ps-title-month { font-size: 15px; margin-top: 3px; }
+.receipt-document .ps-card .ps-title-by { font-size: 11px; }
+.receipt-document .ps-card .ps-title-k, .receipt-document .ps-card .ps-k { font-size: 9.5px; }
+.receipt-document .ps-card .ps-v { font-size: 12.5px; }
+.receipt-document .ps-card .ps-table { font-size: 12.5px; }
+.receipt-document .ps-card .ps-table thead th, .receipt-document .ps-card .ps-pay thead th { font-size: 10px; }
+.receipt-document .ps-card .ps-table tr.ps-net td { font-size: 14.5px; }
+.receipt-document .ps-card .ps-table tr.ps-net td.ps-r { font-size: 16px; }
+.receipt-document .ps-card .ps-sub { font-size: 11px; }
+.receipt-document .ps-card .ps-kv { font-size: 12px; }
+.receipt-document .ps-card .ps-note { font-size: 10.5px; }
+.receipt-document .ps-card .rd3-thanks-title { font-size: 12.5px; }
+
+/* ---- payslip: Manrope ---- */
+.receipt-document .ps-card, .receipt-document .ps-card * { font-family: 'Manrope', 'Google Sans', sans-serif; }
+
+/* ---- payslip: the key facts card has two columns ---- */
+.receipt-document .ps-card .ps-meta tr + tr td { border-top: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-card .ps-meta td { width: 50%; }
+
+/* ---- payslip: key facts as title + value, two columns ---- */
+.receipt-document .ps-info { width: 100%; margin-bottom: 20px; border-collapse: collapse; table-layout: fixed; border: 1px solid var(--rd-line, #e3e3e8); background: var(--rd-shade, #f5f5f8); }
+.receipt-document .ps-info th { width: 19%; padding: 11px 6px 11px 16px; text-align: left; font-size: 11.5px; font-weight: 500; color: var(--rd-cap, #7a7a85); }
+.receipt-document .ps-info td { width: 31%; padding: 11px 12px 11px 0; font-size: 12.5px; font-weight: 500; color: #111; word-break: break-word; }
+.receipt-document .ps-info tr + tr th, .receipt-document .ps-info tr + tr td { border-top: 1px solid var(--rd-line, #e3e3e8); }
+.receipt-document .ps-info th:nth-child(3) { border-left: 1px solid var(--rd-line, #e3e3e8); padding-left: 18px; }
+.receipt-document .ps-info td.ps-paid { color: #1a8a5a; }
+.receipt-document .ps-info td.ps-due { color: #a97a00; }
+
+/* ---- payslip: Net pay and Gross pay lighter ---- */
+.receipt-document .ps-card .ps-table tr.ps-net td { font-weight: 600; }
+.receipt-document .ps-card .ps-table tr.ps-net td.ps-r { font-weight: 600; }
+.receipt-document .ps-card .ps-table tr.ps-gross td { font-weight: 600; }
+
+/* ---- payslip: Net pay smaller ---- */
+.receipt-document .ps-card .ps-table tr.ps-net td { font-size: 13px; }
+.receipt-document .ps-card .ps-table tr.ps-net td.ps-r { font-size: 14px; }

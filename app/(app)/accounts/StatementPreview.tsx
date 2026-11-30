@@ -8,10 +8,11 @@ import '@/app/components/receipt-document.css';
 import '@/app/components/receipt-preview-modal.css';
 import { renderReceiptPdf } from '@/lib/receiptPdf';
 import { AGENCY_INFO } from '@/lib/agencyInfo';
+import './statement-document.css';
 
 export type StatementSection = {
   heading: string;
-  columns: { label: string; right?: boolean }[];
+  columns: { label: string; right?: boolean; nowrap?: boolean }[];
   rows: string[][];
   total?: string[]; // a bold last row
   empty?: string; // shown when there are no rows
@@ -36,7 +37,7 @@ export default function StatementPreview({ doc, onClose }: { doc: StatementDoc |
     setBusy(true);
     setErr(null);
     try {
-      const { blob } = await renderReceiptPdf(ref.current);
+      const { blob } = await renderReceiptPdf(ref.current, { x: 8, y: 12 });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -59,7 +60,7 @@ export default function StatementPreview({ doc, onClose }: { doc: StatementDoc |
         </div>
         <div className="rpm-sheet">
           <div className="receipt-document theme-light rd-fixed" ref={ref}>
-            <div className="rd-card rd3">
+            <div className="rd-card rd3 st-card">
               <div className="rd3-head">
                 <div className="rd3-brand">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -88,11 +89,11 @@ export default function StatementPreview({ doc, onClose }: { doc: StatementDoc |
                   <div className="rd3-cap rd3-cap-items">{s.heading}</div>
                   <table className="rd3-items">
                     <thead>
-                      <tr>{s.columns.map((c) => <th key={c.label} className={c.right ? 'rd3-r' : undefined}>{c.label}</th>)}</tr>
+                      <tr>{s.columns.map((c) => <th key={c.label} className={[c.right ? 'rd3-r' : '', c.nowrap ? 'st-nw' : ''].filter(Boolean).join(' ') || undefined}>{c.label}</th>)}</tr>
                     </thead>
                     <tbody>
                       {s.rows.map((r, i) => (
-                        <tr key={i}>{r.map((v, j) => <td key={j} className={s.columns[j]?.right ? 'rd3-r' : undefined}>{v}</td>)}</tr>
+                        <tr key={i}>{r.map((v, j) => <td key={j} className={[s.columns[j]?.right ? 'rd3-r' : '', s.columns[j]?.nowrap ? 'st-nw' : ''].filter(Boolean).join(' ') || undefined}>{v}</td>)}</tr>
                       ))}
                       {s.rows.length === 0 && <tr><td colSpan={s.columns.length}>{s.empty ?? 'Nothing to show.'}</td></tr>}
                       {s.total && <tr>{s.total.map((v, j) => <td key={j} className={`rd3-strong${s.columns[j]?.right ? ' rd3-r' : ''}`}>{v}</td>)}</tr>}

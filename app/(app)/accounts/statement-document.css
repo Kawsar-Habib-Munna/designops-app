@@ -1,0 +1,10 @@
+/* Statement previews and PDFs (Accounts > Preview PDF): less empty space at the sides, and tighter table cells so a
+   wide table fits the page. A column marked nowrap (dates, invoice numbers, amounts) stays on one line. */
+.rpm-sheet .receipt-document .rd-card.st-card { padding: 32px 24px 28px; }
+.receipt-document .st-card .rd3-items { font-size: 12.5px; }
+.receipt-document .st-card .rd3-items th { padding: 9px 6px; font-size: 11.5px; }
+.receipt-document .st-card .rd3-items td { padding: 11px 6px; line-height: 1.35; }
+.receipt-document .st-card .rd3-items th:first-child, .receipt-document .st-card .rd3-items td:first-child { padding-left: 0; }
+.receipt-document .st-card .rd3-items th:last-child, .receipt-document .st-card .rd3-items td:last-child { padding-right: 0; }
+.receipt-document .st-card .st-nw { white-space: nowrap; }
+@media (max-width: 640px) { .rpm-sheet .receipt-document .rd-card.st-card { padding: 22px 14px; } }

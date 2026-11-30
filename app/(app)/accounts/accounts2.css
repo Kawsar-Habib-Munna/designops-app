@@ -308,3 +308,42 @@
 .accounts-root .ac-goal-scale { margin-top: -4px; display: flex; justify-content: space-between; font-size: 10.5px; color: var(--ink-faint); }
 .accounts-root .ac-goal-msg { margin: 6px 0 0; font-size: 12.5px; color: var(--ink); }
 .accounts-root .ac-goal-meta { margin: 0; line-height: 1.5; font-size: 11.5px; color: var(--ink-faint); }
+
+/* payroll: payslips, advances and team salaries, cleaner */
+.accounts-root .ac-pcard { overflow: hidden; padding: 14px 0 22px; }
+.accounts-root .ac-phead { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 20px 32px; }
+.accounts-root .ac-phead-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.accounts-root .ac-phead h2 { margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+.accounts-root .ac-phead-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.accounts-root .ac-btn-sm { height: 30px; padding: 0 12px; font-size: 12.5px; border-radius: 8px; }
+.accounts-root .ac-btn-accent { border: 1px solid var(--accent); background: transparent; color: var(--accent); font-weight: 700; }
+.accounts-root .ac-btn-danger { color: var(--danger); }
+.accounts-root .ac-ptable td .ac-btn-sm + .ac-btn-sm { margin-left: 6px; }
+.accounts-root .ac-infobar { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin: 0 32px 14px; padding: 11px 16px; border-radius: 10px; background: none; border: 1.5px dotted var(--border); color: var(--ink-soft); font-size: 13px; }
+.accounts-root .ac-infobar b { color: var(--ink); }
+.accounts-root .ac-ptable thead th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-faint); }
+.accounts-root .ac-ptable td { padding-top: 14px; padding-bottom: 14px; vertical-align: middle; }
+.accounts-root .ac-num { width: 92px; height: 32px; border-radius: 6px; padding-top: 0; padding-bottom: 0; font-size: 13px; text-align: right; }
+.accounts-root .ac-net { font-weight: 800; color: var(--ink); }
+.accounts-root .ac-pill { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 700; white-space: nowrap; background: none; }
+.accounts-root .ac-pill::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.accounts-root .ac-pill.paid { color: #1a8a5a; }
+.accounts-root .ac-pill.due { color: #a97a00; }
+.accounts-root .ac-pill.open { color: var(--ink-faint); }
+.accounts-root .ac-pill.bad { color: var(--danger); }
+.accounts-root .ac-owed { padding: 6px 14px; border-radius: 999px; background: var(--surface-muted); font-size: 12.5px; color: var(--ink-faint); }
+.accounts-root .ac-owed b { margin-left: 6px; color: var(--ink); }
+.accounts-root .ac-adv-form { margin: 0 32px 16px; padding: 16px 18px; border: 1px solid var(--border-soft, var(--border)); border-radius: 12px; background: var(--surface-muted); }
+.accounts-root .ac-adv-help { margin: 0 0 14px; font-size: 12.5px; line-height: 1.55; color: var(--ink-faint); max-width: 720px; }
+.accounts-root .ac-adv-row { display: grid; grid-template-columns: minmax(150px, 1.2fr) minmax(110px, .8fr) minmax(130px, .9fr) minmax(150px, 1.3fr) auto; gap: 12px; align-items: end; }
+.accounts-root .ac-adv-row .ac-input, .accounts-root .ac-adv-row .ac-select { background: var(--surface); }
+.accounts-root .ac-adv-go { height: 40px; }
+.accounts-root .ac-drawer-sub { margin: 3px 0 0; font-size: 12.5px; color: var(--ink-faint); }
+.accounts-root .ac-drawer-foot { display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; border-top: 1px solid var(--border); background: var(--surface); }
+@media (max-width: 900px) { .accounts-root .ac-adv-row { grid-template-columns: repeat(2, minmax(0, 1fr)); } .accounts-root .ac-adv-go { grid-column: 1 / -1; } }
+@media (max-width: 760px) { .accounts-root .ac-phead { padding: 16px; } .accounts-root .ac-infobar, .accounts-root .ac-adv-form { margin-left: 16px; margin-right: 16px; } }
+
+/* payroll cards: space at the left and right edges of the tables */
+.accounts-root .ac-pcard .ac-ptable th:first-child, .accounts-root .ac-pcard .ac-ptable td:first-child { padding-left: 32px; }
+.accounts-root .ac-pcard .ac-ptable th:last-child, .accounts-root .ac-pcard .ac-ptable td:last-child { padding-right: 32px; }
+@media (max-width: 760px) { .accounts-root .ac-pcard .ac-ptable th:first-child, .accounts-root .ac-pcard .ac-ptable td:first-child { padding-left: 16px; } .accounts-root .ac-pcard .ac-ptable th:last-child, .accounts-root .ac-pcard .ac-ptable td:last-child { padding-right: 16px; } }

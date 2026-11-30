@@ -9,29 +9,37 @@ import { supabase } from '@/lib/supabaseClient';
 import { formatMoney } from '@/lib/currency';
 import '@/app/components/receipt-document.css';
 import '@/app/components/receipt-preview-modal.css';
+import './payslip-document.css';
 import { formatDateLong } from '@/lib/format';
 import StatementPreview, { type StatementDoc } from './StatementPreview';
 import { Columns, Donut, SLOT, VizCard, VizRow } from './viz';
 import { renderReceiptPdf } from '@/lib/receiptPdf';
 import { AGENCY_INFO } from '@/lib/agencyInfo';
-import { BASE, CURRENCY_CHOICES, monthLabel, type FxRate } from '@/lib/accountsCore';
+import { BASE, CURRENCY_CHOICES, monthLabel, one, type FxRate } from '@/lib/accountsCore';
+import { todayISO } from '@/lib/format';
 
 const PAY_METHODS = ['Bank transfer', 'UK bank transfer', 'International transfer', 'Card', 'bKash', 'Nagad', 'Rocket', 'Cash', 'Cheque', 'PayPal', 'Wise', 'Other'];
 type StaffRow = { approval?: string; id: string; profile_id: string | null; name: string; role: string | null; base_salary: number; currency: string; active: boolean; pay_method: string | null; pay_account_name: string | null; pay_account_no: string | null; pay_bank: string | null; pay_code: string | null; pay_country: string | null };
 type Staff = StaffRow & { virtual?: boolean; auto?: boolean }; // virtual: no saved row yet; auto: the pay is the member's share from Distribution
+type Advance = { id: string; staff_id: string; amount: number; repaid: number; advance_date: string; note: string | null; expense_id: string | null; expenses: { approval: string } | { approval: string }[] | null };
 type RoundRow = { round_date: string; share: number; approval: string };
 type Member = { id: string; full_name: string; role: string | null };
 
 async function fetchPayroll() {
-  const [st, sl, pr, rd] = await Promise.all([
+  const [st, pr, rd, ad] = await Promise.all([
     supabase.from('staff_salaries').select('id, profile_id, name, role, base_salary, currency, active, pay_method, pay_account_name, pay_account_no, pay_bank, pay_code, pay_country, approval').order('name'),
-    supabase.from('payslips').select('id, staff_id, month, base, bonus, deduction, status, paid_on, expense_id, approval'),
     supabase.from('profiles').select('id, full_name, role').order('full_name'),
     supabase.from('pay_rounds').select('round_date, share, approval'),
+    supabase.from('salary_advances').select('id, staff_id, amount, repaid, advance_date, note, expense_id, expenses(approval)').order('advance_date', { ascending: false }),
   ]);
-  return { ready: !st.error && !sl.error, rows: (st.data as StaffRow[]) ?? [], slips: (sl.data as Slip[]) ?? [], members: (pr.data as Member[]) ?? [], rounds: (rd.data as RoundRow[]) ?? [] };
+  // advance_deducted is new: without it (SQL not run yet) the payslips still load and advances stay switched off
+  const SLIP_COLS = 'id, staff_id, month, base, bonus, deduction, status, paid_on, expense_id, approval';
+  let sl = await supabase.from('payslips').select(SLIP_COLS + ', advance_deducted');
+  const advOk = !sl.error && !ad.error;
+  if (sl.error) sl = await supabase.from('payslips').select(SLIP_COLS);
+  return { ready: !st.error && !sl.error, rows: (st.data as StaffRow[]) ?? [], slips: (sl.data as unknown as Slip[]) ?? [], members: (pr.data as Member[]) ?? [], rounds: (rd.data as RoundRow[]) ?? [], advances: ad.error ? [] : ((ad.data as unknown as Advance[]) ?? []), advReady: advOk };
 }
-type Slip = { id: string; staff_id: string; month: string; base: number; bonus: number; deduction: number; status: 'pending' | 'paid'; paid_on: string | null; expense_id: string | null; approval: string };
+type Slip = { id: string; staff_id: string; month: string; base: number; bonus: number; deduction: number; status: 'pending' | 'paid'; paid_on: string | null; expense_id: string | null; approval: string; advance_deducted?: number };
 
 type Props = {
   received: { month: string; base: number }[]; // money received, in the base currency
@@ -53,6 +61,12 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
   const [members, setMembers] = useState<Member[]>([]);
   const [slips, setSlips] = useState<Slip[]>([]);
   const [rounds, setRounds] = useState<RoundRow[]>([]);
+  const [advances, setAdvances] = useState<Advance[]>([]);
+  const [advReady, setAdvReady] = useState(true);
+  const [advStaff, setAdvStaff] = useState('');
+  const [advAmount, setAdvAmount] = useState('');
+  const [advDate, setAdvDate] = useState(todayISO());
+  const [advNote, setAdvNote] = useState('');
   const [ready, setReady] = useState(true);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [msg, setMsg] = useState<string | null>(null);
@@ -72,7 +86,7 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
   const [sheet, setSheet] = useState<StatementDoc | null>(null);
   const docRef = useRef<HTMLDivElement>(null);
   const [editId, setEditId] = useState<string | null>(null);
-  const formRef = useRef<HTMLDivElement>(null);
+  const [formOpen, setFormOpen] = useState(false);
   const [adj, setAdj] = useState<Record<string, { bonus?: string; deduction?: string }>>({});
 
   const flash = (m: string) => {
@@ -87,6 +101,8 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
     setSlips(r.slips);
     setMembers(r.members);
     setRounds(r.rounds);
+    setAdvances(r.advances);
+    setAdvReady(r.advReady);
   }, []);
   useEffect(() => {
     let cancelled = false;
@@ -98,6 +114,8 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
       setSlips(r.slips);
       setMembers(r.members);
       setRounds(r.rounds);
+      setAdvances(r.advances);
+      setAdvReady(r.advReady);
     })();
     return () => {
       cancelled = true;
@@ -138,6 +156,13 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
   const total = monthSlips.reduce((n, p) => n + toBase(net(p), byId.get(p.staff_id)?.currency ?? BASE), 0);
   const paid = monthSlips.filter((p) => p.status === 'paid' && p.approval === 'approved').reduce((n, p) => n + toBase(net(p), byId.get(p.staff_id)?.currency ?? BASE), 0);
   const monthlyBase = staff.filter((s) => s.active).reduce((n, s) => n + toBase(Number(s.base_salary), s.currency), 0);
+
+  // ---- advances: paid now, taken back from the next payslips
+  const advLive = (a: Advance) => (one(a.expenses)?.approval ?? 'approved') !== 'rejected';
+  const owedBy = (staffId: string) => advances.filter((a) => a.staff_id === staffId && advLive(a)).reduce((n, a) => n + Number(a.amount) - Number(a.repaid), 0);
+  const reservedBy = (staffId: string) => slips.filter((p) => p.staff_id === staffId && p.status === 'pending').reduce((n, p) => n + Number(p.advance_deducted ?? 0), 0);
+  const advanceLeft = (staffId: string) => Math.max(owedBy(staffId) - reservedBy(staffId), 0);
+  const advanceOwedBase = advances.filter(advLive).reduce((n, a) => n + toBase(Number(a.amount) - Number(a.repaid), byId.get(a.staff_id)?.currency ?? BASE), 0);
 
   const editTarget = editId ? staff.find((x) => x.id === editId) ?? null : null;
   const isMember = !!editTarget?.profile_id;
@@ -213,9 +238,47 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
     setSalary('');
     resetPay();
     setEditId(null);
+    setFormOpen(false);
     flash('Saved.');
     await reload();
   }
+  function openAdd() {
+    setEditId(null);
+    setName('');
+    setRole('');
+    setSalary('');
+    setCur(BASE);
+    resetPay();
+    setFormOpen(true);
+  }
+  function openEdit(s: Staff) {
+    setEditId(s.id);
+    setName(s.name);
+    setRole(s.role ?? '');
+    setSalary(s.auto ? '' : String(s.base_salary));
+    setCur(s.currency);
+    setPMethod(s.pay_method ?? PAY_METHODS[0]);
+    setPAccName(s.pay_account_name ?? '');
+    setPAccNo(s.pay_account_no ?? '');
+    setPBank(s.pay_bank ?? '');
+    setPCode(s.pay_code ?? '');
+    setPCountry(s.pay_country ?? '');
+    setFormOpen(true);
+  }
+  function closeForm() {
+    setFormOpen(false);
+    setEditId(null);
+    setName('');
+    setRole('');
+    setSalary('');
+    resetPay();
+  }
+  useEffect(() => {
+    if (!formOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setFormOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [formOpen]);
   async function toggleActive(s: Staff) {
     await supabase.from('staff_salaries').update({ active: !s.active, ...ap }).eq('id', s.id);
     await audit(s.active ? 'staff_paused' : 'staff_resumed', 'staff', s.id, s.name);
@@ -237,7 +300,10 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
       if (error) return flash(error.message);
       ids.set(s.id, (row as { id: string }).id);
     }
-    const rows = missingSlips.map((s) => ({ staff_id: ids.get(s.id) as string, month, base: s.base_salary, bonus: 0, deduction: 0 }));
+    const rows = missingSlips.map((s) => {
+      const back = advReady && !s.virtual ? Math.min(advanceLeft(s.id), Number(s.base_salary)) : 0;
+      return { staff_id: ids.get(s.id) as string, month, base: s.base_salary, bonus: 0, deduction: back, ...(advReady ? { advance_deducted: back } : {}) };
+    });
     if (rows.length > 0) {
       const { error } = await supabase.from('payslips').insert(rows);
       if (error) return flash(error.message);
@@ -256,7 +322,8 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
     const bonus = a.bonus !== undefined ? Number(a.bonus) || 0 : p.bonus;
     const deduction = a.deduction !== undefined ? Number(a.deduction) || 0 : p.deduction;
     if (bonus < 0 || deduction < 0) return flash('Amounts cannot be negative.');
-    await supabase.from('payslips').update({ bonus, deduction, ...ap }).eq('id', p.id);
+    const keep = advReady ? { advance_deducted: Math.min(Number(p.advance_deducted ?? 0), deduction) } : {};
+    await supabase.from('payslips').update({ bonus, deduction, ...keep, ...ap }).eq('id', p.id);
     await audit('payslip_adjusted', 'payslip', p.id, `${byId.get(p.staff_id)?.name ?? ''} ${monthLabel(p.month)}: bonus ${bonus}, deduction ${deduction}`);
     setAdj((x) => {
       const { [p.id]: _drop, ...rest } = x;
@@ -275,6 +342,14 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
       .single();
     if (error) return flash(error.message);
     await supabase.from('payslips').update({ status: 'paid', paid_on: today, expense_id: (exp as { id: string }).id, ...ap }).eq('id', p.id);
+    let left = advReady ? Number(p.advance_deducted ?? 0) : 0;
+    for (const a of advances.filter((x) => x.staff_id === p.staff_id && advLive(x)).sort((x, y) => x.advance_date.localeCompare(y.advance_date))) {
+      if (left <= 0.004) break;
+      const take = Math.min(Number(a.amount) - Number(a.repaid), left);
+      if (take <= 0) continue;
+      await supabase.from('salary_advances').update({ repaid: Number(a.repaid) + take }).eq('id', a.id);
+      left -= take;
+    }
     await audit('salary_paid', 'payslip', p.id, `${s.name} ${monthLabel(p.month)}: ${formatMoney(net(p), s.currency)}`);
     await Promise.all([reload(), onChanged()]);
   }
@@ -282,6 +357,14 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
     if (!window.confirm('Undo this payment? The salary expense is removed.')) return;
     if (p.expense_id) await supabase.from('expenses').delete().eq('id', p.expense_id);
     await supabase.from('payslips').update({ status: 'pending', paid_on: null, expense_id: null, ...ap }).eq('id', p.id);
+    let back = advReady ? Number(p.advance_deducted ?? 0) : 0;
+    for (const a of advances.filter((x) => x.staff_id === p.staff_id && advLive(x)).sort((x, y) => y.advance_date.localeCompare(x.advance_date))) {
+      if (back <= 0.004) break;
+      const take = Math.min(Number(a.repaid), back);
+      if (take <= 0) continue;
+      await supabase.from('salary_advances').update({ repaid: Number(a.repaid) - take }).eq('id', a.id);
+      back -= take;
+    }
     await audit('salary_unpaid', 'payslip', p.id, `${byId.get(p.staff_id)?.name ?? ''} ${monthLabel(p.month)}`);
     await Promise.all([reload(), onChanged()]);
   }
@@ -293,15 +376,54 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
     flash('All paid.');
   }
 
+  async function giveAdvance() {
+    const s = staff.find((x) => x.id === advStaff);
+    const amount = Number(advAmount);
+    if (!s) return flash('Choose the team member.');
+    if (!advAmount || Number.isNaN(amount) || amount <= 0) return flash('Enter the advance amount.');
+    let staffId = s.id;
+    if (s.virtual) {
+      const { data: row, error } = await supabase.from('staff_salaries').insert({ profile_id: s.profile_id, name: s.name, role: s.role, base_salary: 0, currency: BASE }).select('id').single();
+      if (error) return flash(error.message);
+      staffId = (row as { id: string }).id;
+    }
+    const why = advNote.trim();
+    const { data: exp, error: e1 } = await supabase
+      .from('expenses')
+      .insert({ expense_date: advDate, amount, currency: s.currency, category: 'Salaries', vendor: s.name, description: why ? `Advance: ${why}` : 'Advance payment', created_by: userId })
+      .select('id')
+      .single();
+    if (e1) return flash(e1.message);
+    const { error: e2 } = await supabase.from('salary_advances').insert({ staff_id: staffId, amount, advance_date: advDate, note: why || null, expense_id: (exp as { id: string }).id, created_by: userId });
+    if (e2) {
+      await supabase.from('expenses').delete().eq('id', (exp as { id: string }).id);
+      return flash(e2.message);
+    }
+    await audit('salary_advance', 'staff', staffId, `${s.name}: ${formatMoney(amount, s.currency)} advance`);
+    setAdvAmount('');
+    setAdvNote('');
+    flash('Advance paid. It is taken back from their next payslips.');
+    await Promise.all([reload(), onChanged()]);
+  }
+  async function removeAdvance(a: Advance) {
+    const who = byId.get(a.staff_id)?.name ?? '';
+    if (Number(a.repaid) > 0) return flash('Part of this advance is already taken back, so it cannot be deleted.');
+    if (!window.confirm(`Delete the advance to ${who}? The advance expense is removed too.`)) return;
+    await supabase.from('salary_advances').delete().eq('id', a.id);
+    if (a.expense_id) await supabase.from('expenses').delete().eq('id', a.expense_id);
+    await audit('salary_advance_deleted', 'staff', a.staff_id, `${who}: ${formatMoney(Number(a.amount), byId.get(a.staff_id)?.currency ?? BASE)}`);
+    await Promise.all([reload(), onChanged()]);
+  }
+
   async function downloadPdf(p: Slip) {
     if (!docRef.current) return;
     setPdfBusy(true);
     try {
-      const { blob } = await renderReceiptPdf(docRef.current);
+      const { blob } = await renderReceiptPdf(docRef.current, { x: 8, y: 12 });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `payslip-${(byId.get(p.staff_id)?.name ?? 'staff').replace(/s+/g, '-').toLowerCase()}-${p.month}.pdf`;
+      a.download = `payslip-${(byId.get(p.staff_id)?.name ?? 'staff').replace(/\s+/g, '-').toLowerCase()}-${p.month}.pdf`;
       a.click();
       URL.revokeObjectURL(url);
     } catch {
@@ -372,39 +494,55 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
         </VizCard>
       </VizRow>
 )}
-      <section className="ac-card">
-        <div className="ac-card-head">
-          <h2>Payslips</h2>
-          <div className="ac-seg ac-noprint">
-            <button type="button" onClick={() => shiftMonth(-1)}>‹</button>
-            <button type="button" className="on">{monthLabel(month)}</button>
-            <button type="button" onClick={() => shiftMonth(1)}>›</button>
+      <section className="ac-card ac-pcard">
+        <div className="ac-phead">
+          <div className="ac-phead-left">
+            <h2>Payslips</h2>
+            <div className="ac-seg ac-noprint">
+              <button type="button" onClick={() => shiftMonth(-1)} aria-label="Previous month">‹</button>
+              <button type="button" className="on">{monthLabel(month)}</button>
+              <button type="button" onClick={() => shiftMonth(1)} aria-label="Next month">›</button>
+            </div>
           </div>
-          <span className="ac-right" style={{ display: 'inline-flex', gap: 8 }}>
-            <button type="button" className="ac-btn" onClick={previewSheet} disabled={monthSlips.length === 0}>Preview PDF</button>
-            <button type="button" className="ac-btn" onClick={exportCsv} disabled={monthSlips.length === 0}>Export CSV</button>
-            {canEdit && <button type="button" className="ac-btn" onClick={() => void generate()} disabled={todoCount === 0}>{staleSlips.length > 0 && missingSlips.length === 0 ? 'Update' : 'Generate'} ({todoCount})</button>}
+          <div className="ac-phead-actions">
+            <button type="button" className="ac-btn ac-btn-sm" onClick={previewSheet} disabled={monthSlips.length === 0}>PDF</button>
+            <button type="button" className="ac-btn ac-btn-sm" onClick={exportCsv} disabled={monthSlips.length === 0}>CSV</button>
+            {canEdit && <button type="button" className="ac-btn" onClick={() => void generate()} disabled={todoCount === 0}>{staleSlips.length > 0 && missingSlips.length === 0 ? 'Update' : 'Generate'}{todoCount > 0 ? ` (${todoCount})` : ''}</button>}
             {canEdit && <button type="button" className="ac-primary" onClick={() => void payAll()} disabled={!monthSlips.some((p) => p.status === 'pending')}>Pay all</button>}
-          </span>
+          </div>
         </div>
-        {memberCount > 0 && <p className="ac-note" style={{ margin: '0 22px 12px' }}>Team pay is worked out automatically from Distribution: each of the {memberCount} members gets an equal share, <b>{formatMoney(monthShare, BASE)}</b> for {monthLabel(month)}.</p>}
+        {memberCount > 0 && (
+          <div className="ac-infobar">
+            <span>Each of the <b>{memberCount}</b> members gets an equal share of the money shared in {monthLabel(month)}</span>
+            <b className="tabular">{formatMoney(monthShare, BASE)}</b>
+          </div>
+        )}
         <div className="ac-scroll">
-          <table className="ac-table">
-            <thead><tr><th>Name</th><th className="ac-r">Base</th><th className="ac-r">Bonus</th><th className="ac-r">Deduction</th><th className="ac-r">Net</th><th>Status</th><th /></tr></thead>
+          <table className="ac-table ac-ptable">
+            <thead><tr><th>Team member</th><th className="ac-r">Base</th><th className="ac-r">Bonus</th><th className="ac-r">Deduction</th><th className="ac-r">Net pay</th><th>Status</th><th /></tr></thead>
             <tbody>
               {monthSlips.map((p) => {
                 const s = byId.get(p.staff_id) as Staff;
                 const a = adj[p.id];
                 const locked = p.status === 'paid';
+                const adv = Number(p.advance_deducted ?? 0);
                 return (
                   <tr key={p.id}>
-                    <td className="ac-strong">{s.name}{s.role && <div className="ac-faint">{s.role}</div>}</td>
+                    <td><div className="ac-strong">{s.name}</div>{s.role && <div className="ac-faint">{s.role}</div>}</td>
                     <td className="ac-r tabular">{formatMoney(p.base, s.currency)}</td>
-                    <td className="ac-r"><input className={`ac-input${locked || !canEdit ? ' ac-input-plain' : ''}`} style={{ width: 96, textAlign: 'right' }} inputMode="decimal" disabled={locked || !canEdit} value={a?.bonus ?? String(p.bonus)} onChange={(e) => setAdj({ ...adj, [p.id]: { ...a, bonus: e.target.value } })} onBlur={() => void saveAdjust(p)} /></td>
-                    <td className="ac-r"><input className={`ac-input${locked || !canEdit ? ' ac-input-plain' : ''}`} style={{ width: 96, textAlign: 'right' }} inputMode="decimal" disabled={locked || !canEdit} value={a?.deduction ?? String(p.deduction)} onChange={(e) => setAdj({ ...adj, [p.id]: { ...a, deduction: e.target.value } })} onBlur={() => void saveAdjust(p)} /></td>
-                    <td className="ac-r tabular ac-strong">{formatMoney(net(p), s.currency)}</td>
-                    <td>{locked ? <>Paid{p.paid_on && <div className="ac-faint">{p.paid_on}</div>}</> : 'Pending'}{p.approval === 'pending' && <div className="ac-faint">Awaiting approval</div>}{p.approval === 'rejected' && <div className="ac-faint" style={{ color: 'var(--danger)' }}>Rejected</div>}</td>
-                    <td className="ac-r ac-nowrap"><button type="button" className="ac-link ac-linkbtn" style={{ marginRight: 12 }} onClick={() => setView(p)}>Payslip</button>{!canEdit ? null : locked ? (isAdmin || p.approval !== 'approved' ? <button type="button" className="ac-link ac-linkbtn danger" onClick={() => void markUnpaid(p)}>Undo</button> : <span className="ac-faint">Approved</span>) : <button type="button" className="ac-link ac-linkbtn" onClick={() => void markPaid(p)}>Mark paid</button>}</td>
+                    <td className="ac-r"><input className={`ac-input ac-num${locked || !canEdit ? ' ac-input-plain' : ''}`} inputMode="decimal" disabled={locked || !canEdit} value={a?.bonus ?? String(p.bonus)} onChange={(e) => setAdj({ ...adj, [p.id]: { ...a, bonus: e.target.value } })} onBlur={() => void saveAdjust(p)} aria-label={`Bonus for ${s.name}`} /></td>
+                    <td className="ac-r"><input className={`ac-input ac-num${locked || !canEdit ? ' ac-input-plain' : ''}`} inputMode="decimal" disabled={locked || !canEdit} value={a?.deduction ?? String(p.deduction)} onChange={(e) => setAdj({ ...adj, [p.id]: { ...a, deduction: e.target.value } })} onBlur={() => void saveAdjust(p)} aria-label={`Deduction for ${s.name}`} />{adv > 0 && <div className="ac-faint">incl. advance {formatMoney(adv, s.currency)}</div>}</td>
+                    <td className="ac-r tabular ac-net">{formatMoney(net(p), s.currency)}</td>
+                    <td>
+                      <span className={`ac-pill ${locked ? 'paid' : 'due'}`}>{locked ? 'Paid' : 'Pending'}</span>
+                      {locked && p.paid_on && <div className="ac-faint">{formatDateLong(p.paid_on)}</div>}
+                      {p.approval === 'pending' && <div className="ac-faint">Awaiting approval</div>}
+                      {p.approval === 'rejected' && <div className="ac-faint" style={{ color: 'var(--danger)' }}>Rejected</div>}
+                    </td>
+                    <td className="ac-r ac-nowrap">
+                      <button type="button" className="ac-btn ac-btn-sm" onClick={() => setView(p)}>Payslip</button>
+                      {canEdit && (locked ? (isAdmin || p.approval !== 'approved' ? <button type="button" className="ac-btn ac-btn-sm ac-btn-danger" onClick={() => void markUnpaid(p)}>Undo</button> : null) : <button type="button" className="ac-btn ac-btn-sm ac-btn-accent" onClick={() => void markPaid(p)}>Mark paid</button>)}
+                    </td>
                   </tr>
                 );
               })}
@@ -414,76 +552,157 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
         </div>
       </section>
 
-      <section className="ac-card">
-        <div className="ac-card-head"><h2>Team salaries</h2><span className="ac-count tabular">{staff.length}</span></div>
+      <section className="ac-card ac-pcard">
+        <div className="ac-phead">
+          <div className="ac-phead-left">
+            <h2>Advance payments</h2>
+            {advReady && <span className="ac-count tabular">{advances.length}</span>}
+          </div>
+          {advReady && <div className="ac-owed">Still to take back <b className="tabular">{formatMoney(advanceOwedBase, BASE)}</b></div>}
+        </div>
+        {!advReady ? (
+          <div className="ac-card-body"><p className="ac-note ac-warn">Advances need a one-time setup: copy the accounts SQL (Settings tab, Accountant card, &ldquo;Copy SQL&rdquo;), run it in the Supabase SQL editor, then reload. It is safe to run again.</p></div>
+        ) : (
+          <>
+            {canEdit && (
+              <div className="ac-adv-form">
+                <p className="ac-adv-help">Pay a team member before their pay is ready. It goes out now as a salary expense and is taken back from their next payslips, up to their base pay each month.</p>
+                <div className="ac-adv-row">
+                  <label className="ac-pf-field"><span>Team member</span><select className="ac-select" value={advStaff} onChange={(e) => setAdvStaff(e.target.value)}><option value="">Choose…</option>{staff.filter((s) => s.active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+                  <label className="ac-pf-field"><span>Amount{advStaff ? ` (${staff.find((s) => s.id === advStaff)?.currency ?? BASE})` : ''}</span><input className="ac-input" inputMode="decimal" placeholder="0" value={advAmount} onChange={(e) => setAdvAmount(e.target.value)} /></label>
+                  <label className="ac-pf-field"><span>Date paid</span><input className="ac-input" type="date" value={advDate} max={today} onChange={(e) => setAdvDate(e.target.value)} /></label>
+                  <label className="ac-pf-field ac-adv-note"><span>Note (optional)</span><input className="ac-input" placeholder="e.g. Eid advance" value={advNote} onChange={(e) => setAdvNote(e.target.value)} /></label>
+                  <button type="button" className="ac-primary ac-adv-go" onClick={() => void giveAdvance()}>Pay advance</button>
+                </div>
+              </div>
+            )}
+            <div className="ac-scroll">
+              <table className="ac-table ac-ptable">
+                <thead><tr><th>Team member</th><th>Date</th><th className="ac-r">Advance</th><th className="ac-r">Taken back</th><th className="ac-r">Still owed</th><th>Status</th><th /></tr></thead>
+                <tbody>
+                  {advances.map((a) => {
+                    const s = byId.get(a.staff_id);
+                    const cur = s?.currency ?? BASE;
+                    const appr = one(a.expenses)?.approval;
+                    const left = Math.max(Number(a.amount) - Number(a.repaid), 0);
+                    const state = appr === 'rejected' ? { t: 'Rejected', c: 'bad' } : appr === 'pending' ? { t: 'Awaiting approval', c: 'due' } : left <= 0.004 ? { t: 'Settled', c: 'paid' } : Number(a.repaid) > 0 ? { t: 'Part taken back', c: 'due' } : { t: 'Open', c: 'open' };
+                    return (
+                      <tr key={a.id}>
+                        <td><div className="ac-strong">{s?.name ?? '-'}</div>{a.note && <div className="ac-faint">{a.note}</div>}</td>
+                        <td className="ac-nowrap">{formatDateLong(a.advance_date)}</td>
+                        <td className="ac-r tabular">{formatMoney(Number(a.amount), cur)}</td>
+                        <td className="ac-r tabular">{formatMoney(Number(a.repaid), cur)}</td>
+                        <td className="ac-r tabular ac-net">{appr === 'rejected' ? '-' : formatMoney(left, cur)}</td>
+                        <td><span className={`ac-pill ${state.c}`}>{state.t}</span></td>
+                        <td className="ac-r">{canEdit && Number(a.repaid) === 0 && <button type="button" className="ac-btn ac-btn-sm ac-btn-danger" onClick={() => void removeAdvance(a)}>Delete</button>}</td>
+                      </tr>
+                    );
+                  })}
+                  {advances.length === 0 && <tr><td colSpan={7} className="ac-empty-cell">No advances yet.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+
+      <section className="ac-card ac-pcard">
+        <div className="ac-phead">
+          <div className="ac-phead-left"><h2>Team salaries</h2><span className="ac-count tabular">{staff.length}</span></div>
+          {canEdit && <button type="button" className="ac-btn" onClick={openAdd}>+ Add an outside person</button>}
+        </div>
         <div className="ac-scroll">
-          <table className="ac-table">
-            <thead><tr><th>Name</th><th>Role</th><th className="ac-r">Pay ({monthLabel(month)})</th><th>Receives by</th><th>Status</th><th /></tr></thead>
+          <table className="ac-table ac-ptable">
+            <thead><tr><th>Team member</th><th className="ac-r">Pay ({monthLabel(month)})</th><th>Receives by</th><th>Status</th><th /></tr></thead>
             <tbody>
               {staff.map((s) => (
                 <tr key={s.id} className={s.active ? '' : 'ac-off'}>
-                  <td className="ac-strong">{s.name}</td>
-                  <td>{s.role || '-'}</td>
+                  <td><div className="ac-strong">{s.name}</div><div className="ac-faint">{s.role || '-'}</div></td>
                   <td className="ac-r tabular">{formatMoney(Number(s.base_salary), s.currency)}{s.auto && <div className="ac-faint">Automatic share</div>}</td>
                   <td>{s.pay_method ? <>{s.pay_method}{s.pay_account_no && <div className="ac-faint">{payLine(s.pay_method, s.pay_account_no, s.pay_code)}</div>}</> : <span className="ac-faint">Not set</span>}</td>
-                  <td>{s.active ? 'Active' : 'Paused'}{!s.virtual && s.approval === 'pending' && <div className="ac-faint">Awaiting approval</div>}{!s.virtual && s.approval === 'rejected' && <div className="ac-faint" style={{ color: 'var(--danger)' }}>Rejected</div>}</td>
+                  <td>
+                    <span className={`ac-pill ${s.active ? 'paid' : 'open'}`}>{s.active ? 'Active' : 'Paused'}</span>
+                    {!s.virtual && s.approval === 'pending' && <div className="ac-faint">Awaiting approval</div>}
+                    {!s.virtual && s.approval === 'rejected' && <div className="ac-faint" style={{ color: 'var(--danger)' }}>Rejected</div>}
+                  </td>
                   <td className="ac-r ac-nowrap">{canEdit && <>
-                    <button type="button" className="ac-link ac-linkbtn" onClick={() => { setEditId(s.id); setName(s.name); setRole(s.role ?? ''); setSalary(s.auto ? '' : String(s.base_salary)); setCur(s.currency); setPMethod(s.pay_method ?? PAY_METHODS[0]); setPAccName(s.pay_account_name ?? ''); setPAccNo(s.pay_account_no ?? ''); setPBank(s.pay_bank ?? ''); setPCode(s.pay_code ?? ''); setPCountry(s.pay_country ?? ''); window.setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50); }}>{s.virtual ? 'Set pay details' : 'Edit'}</button>
-                    {!s.virtual && <button type="button" className="ac-link ac-linkbtn danger" onClick={() => void toggleActive(s)}>{s.active ? 'Pause' : 'Resume'}</button>}
-                    {!s.virtual && (isAdmin || s.approval !== 'approved') && <button type="button" className="ac-link ac-linkbtn danger" onClick={() => void removeStaff(s)}>{s.profile_id ? 'Clear' : 'Delete'}</button>}
+                    <button type="button" className="ac-btn ac-btn-sm" onClick={() => openEdit(s)}>{s.virtual ? 'Set pay details' : 'Edit'}</button>
+                    {!s.virtual && <button type="button" className="ac-btn ac-btn-sm" onClick={() => void toggleActive(s)}>{s.active ? 'Pause' : 'Resume'}</button>}
+                    {!s.virtual && (isAdmin || s.approval !== 'approved') && <button type="button" className="ac-btn ac-btn-sm ac-btn-danger" onClick={() => void removeStaff(s)}>{s.profile_id ? 'Clear' : 'Delete'}</button>}
                   </>}</td>
                 </tr>
               ))}
-              {staff.length === 0 && <tr><td colSpan={6} className="ac-empty-cell">No team members yet.</td></tr>}
+              {staff.length === 0 && <tr><td colSpan={5} className="ac-empty-cell">No team members yet.</td></tr>}
             </tbody>
           </table>
         </div>
-        {canEdit && (
-        <div className="ac-pf" ref={formRef}>
-          <div className="ac-pf-head">
-            <h3>{formTitle}</h3>
-            <p>{formSub}</p>
-          </div>
-          <div className="ac-pf-grid">
-            <div className="ac-pf-group">
-              <h4>{editTarget?.auto ? 'Person' : 'Person and salary'}</h4>
-              <label className="ac-pf-field"><span>Full name</span><input className="ac-input" placeholder="e.g. Kawsar Habib" disabled={isMember} value={name} onChange={(e) => setName(e.target.value)} /></label>
-              <label className="ac-pf-field"><span>Role</span><input className="ac-input" placeholder="e.g. Product Designer" disabled={isMember} value={role} onChange={(e) => setRole(e.target.value)} /></label>
-              {editTarget?.auto ? <p className="ac-note" style={{ margin: 0 }}>Pay is automatic: an equal share of the money shared in Distribution.</p> : <div className="ac-pf-field">
-                <span>Monthly salary</span>
-                <div className="ac-pf-inline">
-                  <input className="ac-input" placeholder="0" inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} aria-label="Monthly salary" />
-                  <select className="ac-select" value={cur} onChange={(e) => setCur(e.target.value)} aria-label="Currency">{CURRENCY_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
-                </div>
-              </div>}
-            </div>
-            <div className="ac-pf-group">
-              <h4>How they receive their pay</h4>
-              <label className="ac-pf-field"><span>Method</span><select className="ac-select" value={pMethod} onChange={(e) => setPMethod(e.target.value)}>{PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
-              {pMethod === 'Cash' ? (
-                <p className="ac-pf-hint">Paid in cash, so no account details are needed.</p>
-              ) : (
-                <>
-                  <label className="ac-pf-field"><span>{spec.holder}</span><input className="ac-input" placeholder="Name on the account" value={pAccName} onChange={(e) => setPAccName(e.target.value)} /></label>
-                  {spec.code && <label className="ac-pf-field"><span>{spec.code.label}</span><input className="ac-input" placeholder={spec.code.ph} value={pCode} onChange={(e) => setPCode(e.target.value)} /></label>}
-                  {spec.number && <label className="ac-pf-field"><span>{spec.number.label}</span><input className="ac-input" placeholder={spec.number.ph} value={pAccNo} maxLength={pMethod === 'Card' ? 4 : undefined} inputMode={pMethod === 'Card' ? 'numeric' : undefined} onChange={(e) => setPAccNo(pMethod === 'Card' ? e.target.value.replace(/\D/g, '') : e.target.value)} /></label>}
-                  {spec.bank && <label className="ac-pf-field"><span>{spec.bank.label}</span><input className="ac-input" placeholder={spec.bank.ph} value={pBank} onChange={(e) => setPBank(e.target.value)} /></label>}
-                  {spec.country && <label className="ac-pf-field"><span>Country</span><input className="ac-input" placeholder="e.g. United Kingdom" value={pCountry} onChange={(e) => setPCountry(e.target.value)} /></label>}
-                  {spec.hint && <p className="ac-pf-hint">{spec.hint}</p>}
-                </>
-              )}
-            </div>
-          </div>
-          <div className="ac-pf-actions">
-            {editId && <button type="button" className="ac-btn" onClick={() => { setEditId(null); setName(''); setRole(''); setSalary(''); resetPay(); }}>Cancel</button>}
-            <button type="button" className="ac-primary" onClick={() => void saveStaff()}>{editId ? (editTarget?.virtual ? 'Save salary' : 'Save changes') : 'Add person'}</button>
-          </div>
-        </div>
-        )}
       </section>
+
+      {canEdit && formOpen && (
+        <div className="ac-drawer-overlay" onClick={(e) => { if (e.target === e.currentTarget) closeForm(); }}>
+          <aside className="ac-drawer" role="dialog" aria-modal="true" aria-label={formTitle}>
+            <header className="ac-drawer-head">
+              <div>
+                <h2>{formTitle}</h2>
+                <p className="ac-drawer-sub">{formSub}</p>
+              </div>
+              <button type="button" className="ac-ico ac-ico-plain" aria-label="Close" onClick={closeForm}>×</button>
+            </header>
+            <div className="ac-drawer-body">
+              <div className="ac-drawer-block">
+                <h4>{editTarget?.auto ? 'Person' : 'Person and salary'}</h4>
+                <label className="ac-pf-field"><span>Full name</span><input className="ac-input" placeholder="e.g. Kawsar Habib" disabled={isMember} value={name} onChange={(e) => setName(e.target.value)} /></label>
+                <label className="ac-pf-field"><span>Role</span><input className="ac-input" placeholder="e.g. Product Designer" disabled={isMember} value={role} onChange={(e) => setRole(e.target.value)} /></label>
+                {editTarget?.auto ? <p className="ac-pf-hint">Pay is automatic: an equal share of the money shared in Distribution.</p> : <div className="ac-pf-field">
+                  <span>Monthly salary</span>
+                  <div className="ac-pf-inline">
+                    <input className="ac-input" placeholder="0" inputMode="decimal" value={salary} onChange={(e) => setSalary(e.target.value)} aria-label="Monthly salary" />
+                    <select className="ac-select" value={cur} onChange={(e) => setCur(e.target.value)} aria-label="Currency">{CURRENCY_CHOICES.map((c) => <option key={c} value={c}>{c}</option>)}</select>
+                  </div>
+                </div>}
+              </div>
+              <div className="ac-drawer-block">
+                <h4>How they receive their pay</h4>
+                <label className="ac-pf-field"><span>Method</span><select className="ac-select" value={pMethod} onChange={(e) => setPMethod(e.target.value)}>{PAY_METHODS.map((m) => <option key={m} value={m}>{m}</option>)}</select></label>
+                {pMethod === 'Cash' ? (
+                  <p className="ac-pf-hint">Paid in cash, so no account details are needed.</p>
+                ) : (
+                  <>
+                    <label className="ac-pf-field"><span>{spec.holder}</span><input className="ac-input" placeholder="Name on the account" value={pAccName} onChange={(e) => setPAccName(e.target.value)} /></label>
+                    {spec.code && <label className="ac-pf-field"><span>{spec.code.label}</span><input className="ac-input" placeholder={spec.code.ph} value={pCode} onChange={(e) => setPCode(e.target.value)} /></label>}
+                    {spec.number && <label className="ac-pf-field"><span>{spec.number.label}</span><input className="ac-input" placeholder={spec.number.ph} value={pAccNo} maxLength={pMethod === 'Card' ? 4 : undefined} inputMode={pMethod === 'Card' ? 'numeric' : undefined} onChange={(e) => setPAccNo(pMethod === 'Card' ? e.target.value.replace(/\D/g, '') : e.target.value)} /></label>}
+                    {spec.bank && <label className="ac-pf-field"><span>{spec.bank.label}</span><input className="ac-input" placeholder={spec.bank.ph} value={pBank} onChange={(e) => setPBank(e.target.value)} /></label>}
+                    {spec.country && <label className="ac-pf-field"><span>Country</span><input className="ac-input" placeholder="e.g. United Kingdom" value={pCountry} onChange={(e) => setPCountry(e.target.value)} /></label>}
+                    {spec.hint && <p className="ac-pf-hint">{spec.hint}</p>}
+                  </>
+                )}
+              </div>
+            </div>
+            <footer className="ac-drawer-foot">
+              <button type="button" className="ac-btn" onClick={closeForm}>Cancel</button>
+              <button type="button" className="ac-primary" onClick={() => void saveStaff()}>{editId ? (editTarget?.virtual ? 'Save pay details' : 'Save changes') : 'Add person'}</button>
+            </footer>
+          </aside>
+        </div>
+      )}
       {view && byId.get(view.staff_id) && (() => {
         const p = view;
         const st = byId.get(p.staff_id) as Staff;
+        const m = (n: number) => formatMoney(n, st.currency);
+        const adv = Number(p.advance_deducted ?? 0);
+        const other = Math.max(Number(p.deduction) - adv, 0);
+        const paid = p.status === 'paid';
+        const payLines: [string, string][] = [
+          ['Status', paid ? 'Paid' : 'Pending'],
+          ['Paid on', p.paid_on ? formatDateLong(p.paid_on) : '—'],
+          ['Currency', st.currency],
+        ];
+        const recvLines: [string, string][] = [['Receives by', st.pay_method ?? '—']];
+        if (st.pay_account_name) recvLines.push(['Account name', st.pay_account_name]);
+        if (st.pay_code) recvLines.push([st.pay_method === 'UK bank transfer' ? 'Sort code' : 'SWIFT / BIC', st.pay_code]);
+        if (st.pay_account_no) recvLines.push([st.pay_method === 'Card' ? 'Card' : st.pay_method === 'International transfer' ? 'IBAN / account' : st.pay_method === 'Bank transfer' || st.pay_method === 'UK bank transfer' ? 'Account number' : 'Number / ID', payLine(st.pay_method === 'UK bank transfer' ? null : st.pay_method, st.pay_account_no, null)]);
+        if (st.pay_bank) recvLines.push([st.pay_method === 'Card' ? 'Card type' : 'Bank', st.pay_bank]);
+        if (st.pay_country) recvLines.push(['Country', st.pay_country]);
         return (
           <div role="dialog" aria-modal="true" className="ac-noprint" style={{ position: 'fixed', inset: 0, zIndex: 150, background: 'rgba(16,16,20,.5)', display: 'flex', alignItems: 'flex-start', justifyContent: 'center', overflow: 'auto', padding: 24 }} onClick={() => setView(null)}>
             <div style={{ background: '#fff', borderRadius: 14, width: 'min(834px, 100%)', padding: 20 }} onClick={(e) => e.stopPropagation()}>
@@ -493,111 +712,72 @@ export default function PayrollTab({ received, rates, today, audit, userId, onCh
               </div>
               <div className="rpm-sheet">
               <div className="receipt-document theme-light rd-fixed" ref={docRef}>
-                <div className="rd-card rd3">
+                <div className="rd-card rd3 ps-card">
                   <div className="rd3-head">
                     <div className="rd3-brand">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src="/New%20Logo.png" alt="FLOW 53" className="rd-logo rd3-logo" />
                     </div>
-                    <div className="rd3-ref">
-                      <div className="rd3-ref-label">Payslip</div>
-                      <div className="rd3-ref-date">{monthLabel(p.month)}</div>
-                      <div className="rd3-ref-number">{p.status === 'paid' ? 'Paid' : 'Pending'}</div>
+                    <div className="ps-title">
+                      <span className="ps-title-k">Payslip</span>
+                      <span className="ps-title-month">{monthLabel(p.month)}</span>
+                      <span className="ps-title-by">Issued by {AGENCY_INFO.name}</span>
                     </div>
                   </div>
                   <hr className="rd3-rule" />
 
-                  <table className="rd3-pair">
+                  <table className="ps-info">
+                    <tbody>
+                      <tr>
+                        <th>Employee</th><td>{st.name}</td>
+                        <th>Status</th><td className={paid ? 'ps-paid' : 'ps-due'}>{paid ? 'Paid' : 'Pending'}</td>
+                      </tr>
+                      <tr>
+                        <th>Role</th><td>{st.role || '—'}</td>
+                        <th>Paid on</th><td>{p.paid_on ? formatDateLong(p.paid_on) : '—'}</td>
+                      </tr>
+                      <tr>
+                        <th>Pay period</th><td>{monthLabel(p.month)}</td>
+                        <th>Issued on</th><td>{formatDateLong(today)}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  <table className="ps-table">
+                    <thead><tr><th>Earnings and deductions</th><th className="ps-r">Amount</th></tr></thead>
+                    <tbody>
+                      <tr><td>Base salary</td><td className="ps-r">{m(Number(p.base))}</td></tr>
+                      <tr><td>Bonus</td><td className="ps-r">{m(Number(p.bonus))}</td></tr>
+                      <tr className="ps-gross"><td>Gross pay</td><td className="ps-r">{m(Number(p.base) + Number(p.bonus))}</td></tr>
+                      {adv > 0 && <tr><td>Advance repaid<div className="ps-sub">Taken back from an advance paid earlier</div></td><td className="ps-r ps-minus">− {m(adv)}</td></tr>}
+                      {(other > 0 || adv === 0) && <tr><td>Other deductions</td><td className="ps-r ps-minus">− {m(other)}</td></tr>}
+                      <tr className="ps-net"><td>Net pay</td><td className="ps-r">{m(net(p))}</td></tr>
+                    </tbody>
+                  </table>
+
+                  <table className="ps-pay">
+                    <thead><tr><th>Payment</th><th>Receive details</th></tr></thead>
                     <tbody>
                       <tr>
                         <td>
-                          <div className="rd3-cap">Employee</div>
-                          <table className="rd3-kv">
-                            <tbody>
-                              <tr><th>Name</th><td>{st.name}</td></tr>
-                              <tr><th>Role</th><td>{st.role || '—'}</td></tr>
-                              <tr><th>Pay period</th><td>{monthLabel(p.month)}</td></tr>
-                            </tbody>
-                          </table>
+                          <table className="ps-kv"><tbody>
+                            {payLines.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
+                            <tr><th>Paid by</th><td>{AGENCY_INFO.name}</td></tr>
+                          </tbody></table>
                         </td>
                         <td>
-                          <div className="rd3-cap">Paid by</div>
-                          <table className="rd3-kv">
-                            <tbody>
-                              <tr><th>Name</th><td>{AGENCY_INFO.name}</td></tr>
-                              <tr><th>Address</th><td>{AGENCY_INFO.address}</td></tr>
-                              <tr><th>Email</th><td>{AGENCY_INFO.email}</td></tr>
-                            </tbody>
-                          </table>
-                        </td>
-                      </tr>
-                      <tr className="rd3-pair-row2 ps-pair-row">
-                        <td>
-                          <div className="rd3-cap">Payment details</div>
-                          <table className="rd3-kv">
-                            <tbody>
-                              <tr><th>Status</th><td>{p.status === 'paid' ? 'Paid' : 'Pending'}</td></tr>
-                              <tr><th>Paid on</th><td>{p.paid_on ? formatDateLong(p.paid_on) : '—'}</td></tr>
-                              <tr><th>Currency</th><td>{st.currency}</td></tr>
-                            </tbody>
-                          </table>
-                        </td>
-                        <td>
-                          <div className="rd3-cap">Receive details</div>
-                          <table className="rd3-kv">
-                            <tbody>
-                              <tr><th>Receives by</th><td>{st.pay_method ?? '—'}</td></tr>
-                              {st.pay_account_name && <tr><th>Account name</th><td>{st.pay_account_name}</td></tr>}
-                              {st.pay_code && <tr><th>{st.pay_method === 'UK bank transfer' ? 'Sort code' : 'SWIFT / BIC'}</th><td>{st.pay_code}</td></tr>}
-                              {st.pay_account_no && <tr><th>{st.pay_method === 'Card' ? 'Card' : st.pay_method === 'International transfer' ? 'IBAN / account' : st.pay_method === 'Bank transfer' || st.pay_method === 'UK bank transfer' ? 'Account number' : 'Number / ID'}</th><td>{payLine(st.pay_method === 'UK bank transfer' ? null : st.pay_method, st.pay_account_no, null)}</td></tr>}
-                              {st.pay_bank && <tr><th>{st.pay_method === 'Card' ? 'Card type' : 'Bank'}</th><td>{st.pay_bank}</td></tr>}
-                              {st.pay_country && <tr><th>Country</th><td>{st.pay_country}</td></tr>}
-                            </tbody>
-                          </table>
+                          <table className="ps-kv"><tbody>
+                            {recvLines.map(([k, v]) => <tr key={k}><th>{k}</th><td>{v}</td></tr>)}
+                          </tbody></table>
                         </td>
                       </tr>
                     </tbody>
                   </table>
 
-                  <div className="rd3-cap rd3-cap-items">Salary summary</div>
-                  <table className="rd3-items">
-                    <thead>
-                      <tr><th className="rd3-n">#</th><th>Description</th><th className="rd3-r">Amount</th></tr>
-                    </thead>
-                    <tbody>
-                      <tr><td className="rd3-n">1</td><td className="rd3-desc">Base salary</td><td className="rd3-r rd3-strong">{formatMoney(Number(p.base), st.currency)}</td></tr>
-                      <tr><td className="rd3-n">2</td><td className="rd3-desc">Bonus</td><td className="rd3-r rd3-strong">{formatMoney(Number(p.bonus), st.currency)}</td></tr>
-                      <tr><td className="rd3-n">3</td><td className="rd3-desc">Deductions</td><td className="rd3-r rd3-strong">− {formatMoney(Number(p.deduction), st.currency)}</td></tr>
-                    </tbody>
-                  </table>
-
-                  <table className="rd3-totals">
-                    <tbody>
-                      <tr>
-                        <td className="rd3-totals-spacer"></td>
-                        <td>
-                          <table className="rd3-totals-inner">
-                            <tbody>
-                              <tr className="rd3-sub"><th>Gross pay</th><td>{formatMoney(Number(p.base) + Number(p.bonus), st.currency)}</td></tr>
-                              <tr className="rd3-sub"><th>Deductions</th><td>− {formatMoney(Number(p.deduction), st.currency)}</td></tr>
-                              <tr className="rd3-grand"><th>Net pay</th><td>{formatMoney(net(p), st.currency)}</td></tr>
-                            </tbody>
-                          </table>
-                          <div className="rd3-paid">{p.status === 'paid' ? 'Paid' : 'Pending'}{p.paid_on ? ` · ${formatDateLong(p.paid_on)}` : ''}</div>
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                  <div className="rd3-cap rd3-cap-items">Notes</div>
-                  <ul className="rd3-notes">
-                    <li>This payslip is a computer-generated record of the salary for {monthLabel(p.month)} from {AGENCY_INFO.name}, so no signature is needed.</li>
-                    <li>If any detail looks wrong, please contact the accounts team.</li>
-                  </ul>
+                  <p className="ps-note">This payslip is a computer-generated record of the salary for {monthLabel(p.month)} from {AGENCY_INFO.name}, so no signature is needed. If any detail looks wrong, please contact the accounts team ({AGENCY_INFO.email}).</p>
 
                   <div className="rd3-thanks">
                     <div className="rd3-thanks-title">Thank you for your work!</div>
-                    <div className="rd3-thanks-sub">Questions about this payslip? Contact {AGENCY_INFO.name}.</div>
                   </div>
                 </div>
               </div>

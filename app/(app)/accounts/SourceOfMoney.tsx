@@ -6,7 +6,8 @@
 import { useState } from 'react';
 import { BASE, type Calc } from '@/lib/accountsCore';
 import { formatMoney } from '@/lib/currency';
-import { formatDateLong } from '@/lib/format';
+import { formatDateLong, todayISO } from '@/lib/format';
+import StatementPreview, { type StatementDoc } from './StatementPreview';
 
 type View = 'payments' | 'client' | 'method';
 const SHOW = 12;
@@ -15,6 +16,8 @@ const TINTS = ['42, 120, 214', '235, 104, 52', '34, 160, 107', '130, 80, 220', '
 const tint = (i: number) => ({ background: `rgba(${TINTS[i % TINTS.length]}, 0.1)` });
 
 type Group = { name: string; count: number; base: number };
+
+const shortDate = (d: string) => new Date(d + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function group(rows: Calc['received'], key: (r: Calc['received'][number]) => string): Group[] {
   const m = new Map<string, Group>();
@@ -31,6 +34,7 @@ function group(rows: Calc['received'], key: (r: Calc['received'][number]) => str
 export default function SourceOfMoney({ calc }: { calc: Calc }) {
   const [view, setView] = useState<View>('payments');
   const [all, setAll] = useState(false);
+  const [doc, setDoc] = useState<StatementDoc | null>(null);
   const money = (n: number) => formatMoney(n, BASE);
   const rows = [...calc.received].sort((a, b) => b.date.localeCompare(a.date));
   const total = rows.reduce((n, r) => n + r.base, 0);
@@ -39,12 +43,31 @@ export default function SourceOfMoney({ calc }: { calc: Calc }) {
   const clientIdx = new Map(group(rows, (r) => r.client).map((g, i) => [g.name, i]));
   const groups = view === 'client' ? group(rows, (r) => r.client) : view === 'method' ? group(rows, (r) => r.method) : [];
 
+  // the PDF shows what is on screen: every payment, or the grouped table (never cut to the first rows)
+  function openPreview() {
+    const viewName = view === 'payments' ? 'All payments' : view === 'client' ? 'By client' : 'By method';
+    const section =
+      view === 'payments'
+        ? { heading: 'Every confirmed payment', columns: [{ label: 'Date', nowrap: true }, { label: 'From (client)' }, { label: 'For (project)' }, { label: 'Invoice', nowrap: true }, { label: 'Paid by' }, { label: 'Reference' }, { label: `Amount (${BASE})`, right: true, nowrap: true }], rows: rows.map((r) => [r.date ? shortDate(r.date) : '-', r.client, r.project, r.invoiceNo, r.method, r.ref || '-', money(r.base)]), total: ['Total received', '', '', '', '', '', money(total)], empty: 'No confirmed payments yet.' }
+        : { heading: view === 'client' ? 'Money received by client' : 'Money received by payment method', columns: [{ label: view === 'client' ? 'Client' : 'Payment method' }, { label: 'Payments', right: true }, { label: 'Share', right: true }, { label: `Amount (${BASE})`, right: true }], rows: groups.map((g) => [g.name, String(g.count), pct(g.base), money(g.base)]), total: ['Total', String(rows.length), '100%', money(total)], empty: 'No confirmed payments yet.' };
+    setDoc({
+      title: 'Source of money',
+      period: viewName,
+      note: `Generated ${formatDateLong(todayISO())} · amounts in ${BASE}`,
+      summary: [['Total received', money(total)], ['Payments', String(rows.length)], ['Clients', String(new Set(rows.map((r) => r.client)).size)]],
+      sections: [section],
+      filename: `source-of-money-${view}-${todayISO()}`,
+    });
+  }
+
   return (
     <section className="ac-card" style={{ marginTop: 14 }}>
+      <StatementPreview doc={doc} onClose={() => setDoc(null)} />
       <div className="ac-card-head">
         <h2>Source of money</h2>
         <span className="ac-count tabular">{rows.length} payment{rows.length === 1 ? '' : 's'}</span>
-        <div className="ac-seg ac-right" role="tablist" aria-label="How to list the money received">
+        <button type="button" className="ac-btn ac-right" onClick={openPreview} disabled={rows.length === 0}>Preview PDF</button>
+        <div className="ac-seg" role="tablist" aria-label="How to list the money received">
           <button type="button" className={view === 'payments' ? 'on' : ''} onClick={() => setView('payments')}>All payments</button>
           <button type="button" className={view === 'client' ? 'on' : ''} onClick={() => setView('client')}>By client</button>
           <button type="button" className={view === 'method' ? 'on' : ''} onClick={() => setView('method')}>By method</button>

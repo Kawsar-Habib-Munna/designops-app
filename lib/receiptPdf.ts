@@ -27,9 +27,9 @@ async function captureDocument(node: HTMLElement): Promise<HTMLCanvasElement> {
 
 // The document laid out on real A4 sheets: every page is a full 210 x 297 mm white page (same proportions whatever the
 // content), with the page margins around it, so a short receipt is still an A4 page and a long one runs onto more pages.
-function composeA4Pages(canvas: HTMLCanvasElement, breaks: number[] = []): HTMLCanvasElement[] {
-  const contentW = PAGE_W - MARGIN_X * 2;
-  const contentH = PAGE_H - MARGIN_Y * 2;
+function composeA4Pages(canvas: HTMLCanvasElement, breaks: number[] = [], marginX = MARGIN_X, marginY = MARGIN_Y): HTMLCanvasElement[] {
+  const contentW = PAGE_W - marginX * 2;
+  const contentH = PAGE_H - marginY * 2;
   const pxPerMm = canvas.width / contentW;
   const sliceH = Math.floor(contentH * pxPerMm);
   const pages: HTMLCanvasElement[] = [];
@@ -50,7 +50,7 @@ function composeA4Pages(canvas: HTMLCanvasElement, breaks: number[] = []): HTMLC
     if (!ctx) throw new Error('canvas');
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, page.width, page.height);
-    ctx.drawImage(canvas, 0, y, canvas.width, h, Math.round(MARGIN_X * pxPerMm), Math.round(MARGIN_Y * pxPerMm), canvas.width, h);
+    ctx.drawImage(canvas, 0, y, canvas.width, h, Math.round(marginX * pxPerMm), Math.round(marginY * pxPerMm), canvas.width, h);
     pages.push(page);
     y = end;
   }
@@ -81,11 +81,12 @@ export async function renderDocumentImage(node: HTMLElement): Promise<Blob> {
   });
 }
 
-export async function renderReceiptPdf(node: HTMLElement): Promise<{ blob: Blob; pages: string[] }> {
+// margins are in mm; the default is the standard 1 inch used by receipts. Wide statements pass smaller ones.
+export async function renderReceiptPdf(node: HTMLElement, margins?: { x?: number; y?: number }): Promise<{ blob: Blob; pages: string[] }> {
   const [{ default: jsPDF }, canvas] = await Promise.all([import('jspdf'), captureDocument(node)]);
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pages: string[] = [];
-  composeA4Pages(canvas, collectBreaks(node, canvas)).forEach((page, n) => {
+  composeA4Pages(canvas, collectBreaks(node, canvas), margins?.x ?? MARGIN_X, margins?.y ?? MARGIN_Y).forEach((page, n) => {
     const data = page.toDataURL('image/png');
     if (n > 0) pdf.addPage();
     // each image already is a whole A4 page (margins included), so it fills the sheet edge to edge
