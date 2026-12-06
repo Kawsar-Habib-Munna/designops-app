@@ -36,6 +36,8 @@
   html.rpm-printing .rd3-pair > tbody > tr > td { display: table-cell !important; width: 50% !important; }
   html.rpm-printing .rd3-pair > tbody > tr > td:first-child { padding: 0 14px 0 0 !important; }
   html.rpm-printing .rd3-pair > tbody > tr > td:last-child { padding: 0 0 0 14px !important; }
+  /* "Payment details" spans both columns: it is the first and the last cell, so it must not take either side padding */
+  html.rpm-printing .rd3-pair > tbody > tr.rd3-pair-row2 > td[colspan]:first-child:last-child { width: auto !important; padding: 22px 0 0 !important; }
   html.rpm-printing .rd3, html.rpm-printing .rd3 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
 

@@ -169,10 +169,17 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
                       {late && <span className="pms-chip danger">Overdue</span>}
                       {!late && left !== null && <span className="pms-chip">{left <= 0 ? 'Ends today' : `${left} day${left === 1 ? '' : 's'} left`}</span>}
                     </div>
-                    <div className="pms-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.title} progress`}><i style={{ width: `${pct}%` }} /></div>
                   </div>
-                  <b className="pms-pct tabular">{pct}%</b>
-                  {ready && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : m.id)}>{isOpen ? 'Close' : 'Open'}</button>}
+                  <div className="pms-foot">
+                    <div className="pms-ring" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.title} progress`}>
+                      <svg viewBox="0 0 44 44" aria-hidden="true">
+                        <circle className="pms-ring-track" cx="22" cy="22" r="18" />
+                        {pct > 0 && <circle className="pms-ring-fill" cx="22" cy="22" r="18" strokeDasharray="113.1" strokeDashoffset={113.1 - (113.1 * pct) / 100} transform="rotate(-90 22 22)" />}
+                      </svg>
+                      <span className="tabular">{pct}%</span>
+                    </div>
+                    {ready && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : m.id)}>{isOpen ? 'Close' : 'Open'}</button>}
+                  </div>
                 </div>
 
                 {isOpen && ready && (

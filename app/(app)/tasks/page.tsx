@@ -99,7 +99,7 @@ function Icon({ name, size = 15, color = 'currentColor' }: { name: IconName; siz
   );
 }
 
-type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null };
+type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null; is_admin?: boolean };
 type ProjectOption = { id: string; name: string };
 type AssigneeOption = { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null };
 
@@ -454,7 +454,7 @@ function TasksPageInner() {
       supabase.from('attachments').select('task_id'),
       supabase.from('projects').select('id, name').order('name'),
       supabase.from('profiles').select('id, full_name, avatar_color, avatar_url').order('full_name'),
-      supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url').eq('id', uid).single(),
+      supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url, is_admin').eq('id', uid).single(),
       supabase.from('checklist_items').select('id, task_id, label, is_done, position').order('position'),
     ]);
 
@@ -1235,6 +1235,26 @@ function TasksPageInner() {
     if (err) setError(err.message);
   }
 
+  // Admin: the circle on a task card marks the whole task done (its checklist is ticked too), or opens it again
+  async function toggleTaskDone(task: TaskRow) {
+    if (!profile?.is_admin) return;
+    const finish = task.status !== 'done';
+    const checklist = checklistByTask.get(task.id) ?? [];
+    const patch: { status: TaskStatus; workflow_stage: string; progress: number } = finish
+      ? { status: 'done', workflow_stage: 'completed', progress: 100 }
+      : { status: 'todo', workflow_stage: 'backlog', progress: checklistProgress(checklist) ?? 0 };
+    setTasks((prev) => prev.map((t) => (t.id === task.id ? { ...t, ...patch } : t)));
+    if (finish && checklist.length > 0) setChecklistByTask((prev) => new Map(prev).set(task.id, checklist.map((c) => ({ ...c, is_done: true }))));
+    const checks = finish && checklist.length > 0 ? await supabase.from('checklist_items').update({ is_done: true }).eq('task_id', task.id) : null;
+    const { error: err } = await supabase.from('tasks').update(patch).eq('id', task.id);
+    if (err || checks?.error) {
+      setError(err?.message ?? checks?.error?.message ?? 'Could not update the task.');
+      await handleReload();
+      return;
+    }
+    await supabase.from('activity_log').insert({ actor_id: user?.id ?? null, action: finish ? 'task_completed' : 'task_reopened', entity_type: 'task', entity_id: task.id, detail: `"${task.title}" ${finish ? 'marked done' : 'reopened'}` });
+  }
+
   async function toggleChecklistItemCard(taskId: string, item: ChecklistItem) {
     const newDone = !item.is_done;
     setChecklistByTask((prev) => {
@@ -1604,9 +1624,15 @@ function TasksPageInner() {
                           return (
                             <div className="person-task-item" key={task.id}>
                               <div className="ptk">
-                                <span className={`ptk-check${isDone ? ' done' : task.status === 'in_progress' ? ' doing' : ''}`} aria-hidden="true">
-                                  {isDone && <Icon name="tick" size={11} color="#fff" />}
-                                </span>
+                                {profile?.is_admin ? (
+                                  <button type="button" className={`ptk-check ptk-check-btn${isDone ? ' done' : task.status === 'in_progress' ? ' doing' : ''}${!isDone && checklist.length > 0 && doneCount === checklist.length ? ' ready' : ''}`} onClick={() => void toggleTaskDone(task)} aria-pressed={isDone} aria-label={isDone ? `Reopen ${task.title}` : `Mark ${task.title} as done`} title={isDone ? 'Reopen this task' : 'Mark as done'}>
+                                    <Icon name="tick" size={11} color={isDone ? '#fff' : 'currentColor'} />
+                                  </button>
+                                ) : (
+                                  <span className={`ptk-check${isDone ? ' done' : task.status === 'in_progress' ? ' doing' : ''}`} aria-hidden="true">
+                                    {isDone && <Icon name="tick" size={11} color="#fff" />}
+                                  </span>
+                                )}
                                 <div className="ptk-body">
                                   <div className="ptk-top">
                                     <div className={`ptk-title${isDone ? ' done' : ''}`}>{task.title}</div>
@@ -1625,6 +1651,7 @@ function TasksPageInner() {
                                     )}
                                     {task.estimated_hours ? <span className="ptk-count tabular">{task.estimated_hours}h</span> : null}
                                     {task.due_date && <span className="ptk-due tabular">Due {task.due_date.slice(8, 10)}/{task.due_date.slice(5, 7)}/{task.due_date.slice(0, 4)}</span>}
+                                    {profile?.is_admin && !isDone && checklist.length > 0 && doneCount === checklist.length && <span className="ptk-ready">All ticked · mark it done</span>}
                                   </div>
                                   {task.description && <RichText text={task.description} className="person-task-desc" />}
                                   {checklist.length > 0 && (

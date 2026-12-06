@@ -1,5 +1,5 @@
 /* Project page > Milestones: dated stages with their tasks, day by day. */
-.pms-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.pms-list { list-style: none; margin: 0; padding: 14px 16px 16px; display: grid; gap: 10px; }
 .pms-item { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
 .pms-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; }
 .pms-node { flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--border); background: transparent; color: var(--ink-faint); font: inherit; font-size: 12.5px; font-weight: 700; cursor: pointer; }
@@ -12,11 +12,6 @@
 .pms-chip { font-size: 11.5px; font-weight: 700; color: var(--ink-faint); white-space: nowrap; }
 .pms-chip.danger { color: var(--danger); }
 .pms-chip.warn { color: #a97a00; }
-.pms-bar { height: 5px; border-radius: 99px; background: var(--border-soft, var(--border)); overflow: hidden; }
-.pms-bar i { display: block; height: 100%; border-radius: 99px; background: var(--accent); transition: width .4s ease; }
-.pms-item.done .pms-bar i { background: var(--positive); }
-.pms-item.late .pms-bar i { background: var(--danger); }
-.pms-pct { flex: none; min-width: 42px; text-align: right; font-size: 15px; color: var(--ink); }
 .pms-body { display: grid; gap: 12px; padding: 0 16px 16px; border-top: 1px solid var(--border-soft, var(--border)); }
 .pms-none { margin: 14px 0 0; font-size: 12.5px; color: var(--ink-faint); }
 .pms-days { display: grid; gap: 12px; margin-top: 14px; }
@@ -41,4 +36,20 @@
 .pms-setup p { margin: 0; }
 .pms-error { margin: 0 0 10px; font-size: 12.5px; color: var(--danger); }
 .pms-hint { margin: -4px 0 14px; font-size: 11.5px; color: var(--ink-faint); }
-@media (max-width: 640px) { .pms-row { flex-wrap: wrap; } .pms-info { flex-basis: calc(100% - 56px); } .pms-pct { margin-left: 44px; text-align: left; } .pms-spacer { display: none; } }
+@media (max-width: 640px) { .pms-list { padding: 12px; } .pms-row { gap: 10px; padding: 12px; } .pms-spacer { display: none; } }
+
+/* progress ring */
+.pms-ring { position: relative; flex: none; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; }
+.pms-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pms-ring circle { fill: none; stroke-width: 4.5; }
+.pms-ring-track { stroke: var(--border-soft, var(--border)); }
+.pms-ring-fill { stroke: var(--accent); stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
+.pms-item.done .pms-ring-fill { stroke: var(--positive); }
+.pms-item.late .pms-ring-fill { stroke: var(--danger); }
+.pms-ring span { font-size: 11.5px; font-weight: 800; color: var(--ink); }
+.pms-setup, .pms-error { margin-left: 16px; margin-right: 16px; }
+
+/* the ring and the Open button sit on their own line under the details */
+.pms-row { flex-wrap: wrap; align-items: flex-start; }
+.pms-foot { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 0 44px; border-top: 1px solid var(--border-soft, var(--border)); }
+@media (max-width: 640px) { .pms-foot { padding-left: 0; } .pms-info { flex-basis: calc(100% - 52px); } }
