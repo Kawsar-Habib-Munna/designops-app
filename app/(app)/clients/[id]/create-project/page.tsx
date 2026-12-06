@@ -572,7 +572,14 @@ export default function CreateProjectPage() {
         position: i,
         due_date: startDate && dueDate ? milestoneDateAt(startDate, dueDate, i, DEFAULT_MILESTONES.length) : null,
       }));
-      await supabase.from('milestones').insert(rows);
+      // each stage starts the day after the one before it ends
+      const dated = rows.map((row, i) => {
+        const prev = i === 0 ? null : rows[i - 1].due_date;
+        const next = prev ? new Date(Date.parse(prev) + 86400000).toISOString().slice(0, 10) : startDate || null;
+        return { ...row, start_date: row.due_date && next && next > row.due_date ? row.due_date : next };
+      });
+      const { error: datedError } = await supabase.from('milestones').insert(dated);
+      if (datedError) await supabase.from('milestones').insert(rows); // milestone setup SQL not run yet
     }
 
     const unlinkedIds = files.filter((f) => !f.project_id).map((f) => f.id);

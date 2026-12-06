@@ -1,0 +1,247 @@
+'use client';
+
+// Project page > Milestones. Each milestone has a start and an end date, and holds tasks and to-dos. Its progress is
+// calculated from that work (see lib/milestones.ts and sql/milestone_progress.sql); a milestone with nothing under it
+// can still be ticked by hand.
+
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { supabase } from '@/lib/supabaseClient';
+import { todayISO } from '@/lib/format';
+import { MILESTONE_SQL } from '@/lib/milestoneSql';
+import { addDays, clampDay, dayBreakdown, dayCount, fetchMilestones, fetchWork, milestonePct, rangeText, shortDay, type Milestone, type WorkItem } from '@/lib/milestones';
+import './project-milestones.css';
+
+type Props = {
+  projectId: string;
+  version: string; // changes when the page's tasks change, so the numbers are read again
+  onData: (milestones: Milestone[], ready: boolean) => void;
+  onAddTask: (milestone: Milestone) => void;
+  onChanged: () => void; // a task or to-do was changed here
+};
+
+type Form = { id: string | null; title: string; start: string; end: string };
+
+export default function ProjectMilestones({ projectId, version, onData, onAddTask, onChanged }: Props) {
+  const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [work, setWork] = useState<WorkItem[]>([]);
+  const [ready, setReady] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [open, setOpen] = useState<string | null>(null);
+  const [form, setForm] = useState<Form | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const onDataRef = useRef(onData);
+  useEffect(() => {
+    onDataRef.current = onData;
+  });
+
+  const apply = useCallback((m: { ready: boolean; milestones: Milestone[] }, w: WorkItem[]) => {
+    setReady(m.ready);
+    setMilestones(m.milestones);
+    setWork(w);
+    setLoading(false);
+    onDataRef.current(m.milestones, m.ready);
+  }, []);
+
+  const reload = useCallback(async () => {
+    const m = await fetchMilestones(projectId);
+    apply(m, m.ready ? await fetchWork(projectId) : []);
+  }, [projectId, apply]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const m = await fetchMilestones(projectId);
+      const w = m.ready ? await fetchWork(projectId) : [];
+      if (!cancelled) apply(m, w);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, version, apply]);
+
+  const today = todayISO();
+  const run = async (job: () => PromiseLike<{ error: { message: string } | null }>) => {
+    setError(null);
+    const { error: e } = await job();
+    if (e) setError(e.message);
+    await reload();
+    onChanged();
+  };
+
+  function openAdd() {
+    setError(null);
+    const last = milestones.reduce<string | null>((n, m) => (m.due_date && (!n || m.due_date > n) ? m.due_date : n), null);
+    const start = last && last >= today ? addDays(last, 1) : today;
+    setForm({ id: null, title: '', start, end: addDays(start, 4) });
+  }
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (!form || !form.title.trim()) return;
+    if (!form.start || !form.end) return setError('Choose the start date and the end date.');
+    if (form.end < form.start) return setError('The end date cannot be before the start date.');
+    setBusy(true);
+    setError(null);
+    const fields = { title: form.title.trim(), start_date: form.start, due_date: form.end };
+    const position = milestones.length;
+    const { error: err } = form.id
+      ? await supabase.from('milestones').update(fields).eq('id', form.id)
+      : await supabase.from('milestones').insert({ ...fields, project_id: projectId, progress: 0, position });
+    setBusy(false);
+    if (err) return setError(err.message);
+    setForm(null);
+    await reload();
+  }
+
+  async function remove(m: Milestone) {
+    if (!window.confirm(`Delete the milestone "${m.title}"? Its tasks and to-dos are kept, no longer under a milestone.`)) return;
+    await run(() => supabase.from('milestones').delete().eq('id', m.id));
+  }
+
+  // only for a milestone with no work under it
+  const toggle = (m: Milestone) => run(() => supabase.from('milestones').update(m.completed_at ? { completed_at: null, progress: 0 } : { completed_at: today, progress: 100 }).eq('id', m.id));
+
+  async function link(m: Milestone, key: string) {
+    const item = work.find((w) => `${w.kind}:${w.id}` === key);
+    if (!item) return;
+    const due = clampDay(item.due_date ?? today, m, today);
+    if (item.due_date && item.due_date !== due && !window.confirm(`"${item.title}" is due ${shortDay(item.due_date)}, outside this milestone. Move its due date to ${shortDay(due)}?`)) return;
+    await run(() => supabase.from(item.kind === 'task' ? 'tasks' : 'todos').update({ milestone_id: m.id, due_date: due }).eq('id', item.id));
+  }
+  const unlink = (w: WorkItem) => run(() => supabase.from(w.kind === 'task' ? 'tasks' : 'todos').update({ milestone_id: null }).eq('id', w.id));
+  const setDone = (w: WorkItem) =>
+    run(() =>
+      w.kind === 'task'
+        ? supabase.from('tasks').update(w.done ? { status: 'todo', workflow_stage: 'backlog' } : { status: 'done', workflow_stage: 'completed' }).eq('id', w.id)
+        : supabase.from('todos').update(w.done ? { status: 'pending', completed_at: null } : { status: 'completed', completed_at: new Date().toISOString() }).eq('id', w.id),
+    );
+
+  const doneCount = milestones.filter((m) => !!m.completed_at).length;
+  const free = work.filter((w) => !w.milestone_id);
+
+  return (
+    <section className="pdm" id="milestones">
+      <div className="pdm-head">
+        <div className="pdm-head-text">
+          <div className="pdm-title">Milestones <span className="pdm-count tabular">{milestones.length}</span></div>
+          <div className="pdm-sub">{milestones.length === 0 ? 'Break the project into dated stages' : `${doneCount} of ${milestones.length} done · progress follows the tasks and to-dos under each one`}</div>
+        </div>
+        {ready && <button type="button" className="btn btn-ghost btn-sm" onClick={openAdd}>+ Add milestone</button>}
+      </div>
+
+      {!ready && !loading && (
+        <div className="pms-setup">
+          <p>One-time setup is needed for milestone dates and automatic progress: copy this SQL, run it in the Supabase SQL editor, then reload. It is safe to run again.</p>
+          <button type="button" className="btn btn-accent btn-sm" onClick={() => { void navigator.clipboard?.writeText(MILESTONE_SQL); setCopied(true); window.setTimeout(() => setCopied(false), 2000); }}>{copied ? 'Copied' : 'Copy SQL'}</button>
+        </div>
+      )}
+      {error && !form && <p className="pms-error">{error}</p>}
+
+      {loading ? (
+        <div className="pdm-empty"><span>Loading…</span></div>
+      ) : milestones.length === 0 ? (
+        <div className="pdm-empty">
+          <strong>No milestones yet</strong>
+          <span>Add one with a start and end date, then put tasks and to-dos under it.</span>
+        </div>
+      ) : (
+        <ol className="pms-list">
+          {milestones.map((m, i) => {
+            const items = work.filter((w) => w.milestone_id === m.id);
+            const days = dayBreakdown(m, work);
+            const pct = milestonePct(m);
+            const isDone = !!m.completed_at;
+            const late = !isDone && !!m.due_date && m.due_date < today;
+            const left = !isDone && m.due_date ? dayCount(today, m.due_date) - 1 : null;
+            const auto = items.length > 0;
+            const isOpen = open === m.id;
+            return (
+              <li className={`pms-item${isDone ? ' done' : ''}${late ? ' late' : ''}`} key={m.id}>
+                <div className="pms-row">
+                  <button type="button" className="pms-node" disabled={!ready || auto} onClick={() => void toggle(m)} title={auto ? 'Calculated from its tasks and to-dos' : isDone ? 'Mark as not done' : 'Mark as done'} aria-label={isDone ? 'Done' : 'Not done'}>{isDone ? '✓' : i + 1}</button>
+                  <div className="pms-info">
+                    <div className="pms-name">{m.title}</div>
+                    <div className="pms-meta">
+                      <span>{rangeText(m.start_date, m.due_date)}</span>
+                      <span>{auto ? `${items.filter((w) => w.done).length} of ${items.length} done` : 'No tasks yet'}</span>
+                      {late && <span className="pms-chip danger">Overdue</span>}
+                      {!late && left !== null && <span className="pms-chip">{left <= 0 ? 'Ends today' : `${left} day${left === 1 ? '' : 's'} left`}</span>}
+                    </div>
+                    <div className="pms-bar" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.title} progress`}><i style={{ width: `${pct}%` }} /></div>
+                  </div>
+                  <b className="pms-pct tabular">{pct}%</b>
+                  {ready && <button type="button" className="btn btn-ghost btn-sm" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : m.id)}>{isOpen ? 'Close' : 'Open'}</button>}
+                </div>
+
+                {isOpen && ready && (
+                  <div className="pms-body">
+                    {days.length === 0 ? (
+                      <p className="pms-none">Nothing is under this milestone yet. Add a task, or bring in one that already exists.</p>
+                    ) : (
+                      <div className="pms-days">
+                        {days.map((d) => (
+                          <div className="pms-day" key={d.day}>
+                            <div className="pms-day-head">
+                              <b>{shortDay(d.day)}</b>
+                              <span className="tabular">{Math.round(d.pct)}% done · {Math.round(d.earned * 10) / 10}% of {Math.round(d.share * 10) / 10}%</span>
+                            </div>
+                            <ul>
+                              {d.items.map((w) => (
+                                <li key={`${w.kind}:${w.id}`}>
+                                  <input type="checkbox" checked={w.done} onChange={() => void setDone(w)} aria-label={`Done: ${w.title}`} />
+                                  <span className={`pms-work${w.done ? ' done' : ''}`}>{w.title}<small>{w.kind === 'todo' ? 'To-do' : 'Task'}{w.assignee ? ` · ${w.assignee}` : ''}</small></span>
+                                  {w.done && w.doneOn && w.doneOn > d.day && <span className="pms-chip warn">Done late</span>}
+                                  {!w.done && d.day < today && <span className="pms-chip danger">Late</span>}
+                                  <span className="pms-work-pct tabular">{Math.round(w.pct)}%</span>
+                                  <button type="button" className="pms-x" title="Take out of this milestone" aria-label={`Take ${w.title} out of this milestone`} onClick={() => void unlink(w)}>×</button>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    <div className="pms-actions">
+                      <button type="button" className="btn btn-accent btn-sm" onClick={() => onAddTask(m)}>+ New task</button>
+                      <select className="pms-link" value="" onChange={(e) => void link(m, e.target.value)} aria-label="Add an existing task or to-do">
+                        <option value="">Add an existing task or to-do…</option>
+                        {free.map((w) => <option key={`${w.kind}:${w.id}`} value={`${w.kind}:${w.id}`}>{w.kind === 'todo' ? 'To-do: ' : ''}{w.title}{w.due_date ? ` (${shortDay(w.due_date)})` : ''}</option>)}
+                      </select>
+                      <span className="pms-spacer" />
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setError(null); setForm({ id: m.id, title: m.title, start: m.start_date ?? m.due_date ?? today, end: m.due_date ?? today }); }}>Edit dates</button>
+                      <button type="button" className="btn btn-ghost btn-sm pms-danger" onClick={() => void remove(m)}>Delete</button>
+                    </div>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      )}
+
+      {form && (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setForm(null); }}>
+          <div className="modal-box">
+            <div className="modal-title">{form.id ? 'Edit milestone' : 'New milestone'}</div>
+            <form onSubmit={save}>
+              <label className="field-label">Title</label>
+              <input className="field-input" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Wireframes" autoFocus required />
+              <label className="field-label">Start date</label>
+              <input className="field-input" type="date" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} required />
+              <label className="field-label">End date</label>
+              <input className="field-input" type="date" value={form.end} min={form.start} onChange={(e) => setForm({ ...form, end: e.target.value })} required />
+              {form.start && form.end && form.end >= form.start && <p className="pms-hint">{rangeText(form.start, form.end)}. The 100% is shared equally between the days that have tasks.</p>}
+              {error && <p className="pms-error" style={{ margin: '0 0 10px' }}>{error}</p>}
+              <div className="modal-foot">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setForm(null)}>Cancel</button>
+                <button type="submit" className="btn btn-accent btn-sm" disabled={busy || !form.title.trim()}>{busy ? 'Saving…' : form.id ? 'Save changes' : 'Create milestone'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

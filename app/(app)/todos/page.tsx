@@ -5,6 +5,8 @@
 // যেকোনো মেম্বার নিজের নামে থাকা To-Do complete/incomplete টগল করতে পারবে।
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import MilestoneSelect from '@/app/components/MilestoneSelect';
+import { clampDay, type Milestone } from '@/lib/milestones';
 import './todos.css';
 import { supabase } from '@/lib/supabaseClient';
 import { useSession } from '@/lib/useSession';
@@ -141,6 +143,7 @@ export default function TodosPage() {
   const [cDueDate, setCDueDate] = useState('');
   const [cDueTime, setCDueTime] = useState('');
   const [cProjectId, setCProjectId] = useState('');
+  const [cMilestone, setCMilestone] = useState<Milestone | null>(null);
   const [cNotify, setCNotify] = useState(true);
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
@@ -235,6 +238,7 @@ export default function TodosPage() {
     setCDueDate('');
     setCDueTime('');
     setCProjectId('');
+    setCMilestone(null);
     setCNotify(true);
     setCreateError(null);
   }
@@ -265,6 +269,7 @@ export default function TodosPage() {
         due_date: cDueDate || null,
         due_time: cDueTime || null,
         project_id: cProjectId || null,
+        ...(cMilestone && cProjectId ? { milestone_id: cMilestone.id } : {}),
       })
       .select(TODO_SELECT)
       .single();
@@ -505,15 +510,27 @@ export default function TodosPage() {
                       <option value="low">Low</option>
                     </select>
                   </div>
-                  <div className="modal-field"><label className="modal-label">Due Date</label><input type="date" className="modal-input" value={cDueDate} onChange={(e) => setCDueDate(e.target.value)} /></div>
+                  <div className="modal-field"><label className="modal-label">Due Date</label><input type="date" className="modal-input" value={cDueDate} min={cMilestone?.start_date ?? undefined} max={cMilestone?.due_date ?? undefined} required={!!cMilestone} onChange={(e) => setCDueDate(e.target.value)} /></div>
                 </div>
                 <div className="modal-field"><label className="modal-label">Due Time <span style={{ fontWeight: 400, color: 'var(--ink-faint)' }}>(ঐচ্ছিক)</span></label><input type="time" className="modal-input" value={cDueTime} onChange={(e) => setCDueTime(e.target.value)} /></div>
                 <div className="modal-field">
                   <label className="modal-label">সম্পর্কিত প্রজেক্ট (ঐচ্ছিক)</label>
-                  <select className="modal-select" value={cProjectId} onChange={(e) => setCProjectId(e.target.value)}>
+                  <select className="modal-select" value={cProjectId} onChange={(e) => { setCProjectId(e.target.value); setCMilestone(null); }}>
                     <option value="">কোনোটা না</option>
                     {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
                   </select>
+                </div>
+                <div className="modal-field">
+                  <MilestoneSelect
+                    projectId={cProjectId}
+                    value={cMilestone?.id ?? ''}
+                    className="modal-select"
+                    labelClassName="modal-label"
+                    onChange={(_, m) => {
+                      setCMilestone(m);
+                      if (m) setCDueDate((d) => clampDay(d || todayISO(), m, todayISO()));
+                    }}
+                  />
                 </div>
                 <div className="toggle-row">
                   <span className="toggle-label">🔔 Notify member</span>

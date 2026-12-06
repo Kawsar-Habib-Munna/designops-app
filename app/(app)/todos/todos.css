@@ -266,3 +266,6 @@
 .todos-root .act-timeline li:not(:last-child)::after{content:'';position:absolute;left:4px;top:18px;bottom:-1px;border-left:2px dotted color-mix(in srgb,var(--accent) 45%,var(--border));}
 .todos-root .act-timeline-text b{color:var(--ink);font-weight:600;}
 .todos-root .act-timeline-time{font-size:11px;color:var(--ink-faint);}
+
+/* the milestone picker shows nothing for a project without milestones: no empty gap */
+.modal-field:empty { display: none; }

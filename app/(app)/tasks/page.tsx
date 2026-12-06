@@ -23,6 +23,8 @@ import { sendNotifications } from '@/lib/notify';
 import { parseTaskText, matchMember } from '@/lib/taskImport';
 import SignInScreen from '@/app/components/SignInScreen';
 import Avatar from '@/app/components/Avatar';
+import MilestoneSelect from '@/app/components/MilestoneSelect';
+import { clampDay, type Milestone } from '@/lib/milestones';
 import RichTextField from '@/app/components/RichTextField';
 import RichText from '@/app/components/RichText';
 
@@ -267,6 +269,9 @@ function TasksPageInner() {
   const [newTitle, setNewTitle] = useState('');
   const [newDescription, setNewDescription] = useState('');
   const [newProjectId, setNewProjectId] = useState('');
+  const [newMilestone, setNewMilestone] = useState<Milestone | null>(null);
+  // edit form: undefined = left as it is, null = taken out of its milestone
+  const [editMilestone, setEditMilestone] = useState<Milestone | null | undefined>(undefined);
   const [newAssigneeIds, setNewAssigneeIds] = useState<string[]>([]);
   const [newPriority, setNewPriority] = useState<TaskPriority>('normal');
   const [newDueDate, setNewDueDate] = useState('');
@@ -988,6 +993,7 @@ function TasksPageInner() {
           title: newTitle.trim(),
           description: newDescription.trim() || null,
           project_id: newProjectId || null,
+          ...(newMilestone && newProjectId ? { milestone_id: newMilestone.id } : {}),
           assignee_id: assigneeId,
           priority: newPriority,
           due_date: newDueDate || null,
@@ -1052,6 +1058,7 @@ function TasksPageInner() {
     setNewTitle('');
     setNewDescription('');
     setNewProjectId('');
+    setNewMilestone(null);
     setNewAssigneeIds([]);
     setNewPriority('normal');
     setNewDueDate('');
@@ -1174,6 +1181,7 @@ function TasksPageInner() {
 
   // ---- List tab: single task edit / delete ----
   function openEditTask(task: TaskRow) {
+    setEditMilestone(undefined);
     setEditForm({
       title: task.title,
       projectId: task.project_id ?? '',
@@ -1198,6 +1206,7 @@ function TasksPageInner() {
       .update({
         title: editForm.title.trim(),
         project_id: editForm.projectId || null,
+        ...(editMilestone === undefined ? {} : { milestone_id: editMilestone?.id ?? null }),
         assignee_id: editForm.assigneeId || null,
         priority: editForm.priority,
         status: editForm.status,
@@ -2018,12 +2027,21 @@ function TasksPageInner() {
               </div>
 
               <label className="field-label">প্রজেক্ট</label>
-              <select className="field-input" value={newProjectId} onChange={(e) => setNewProjectId(e.target.value)}>
+              <select className="field-input" value={newProjectId} onChange={(e) => { setNewProjectId(e.target.value); setNewMilestone(null); }}>
                 <option value="">কোনো প্রজেক্ট নেই</option>
                 {projectOptions.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}</option>
                 ))}
               </select>
+
+              <MilestoneSelect
+                projectId={newProjectId}
+                value={newMilestone?.id ?? ''}
+                onChange={(_, m) => {
+                  setNewMilestone(m);
+                  if (m) setNewDueDate((d) => clampDay(d || newAssignedDate, m, todayISO()));
+                }}
+              />
 
               <label className="field-label">Assign to {newAssigneeIds.length > 0 ? `— ${newAssigneeIds.length} selected` : ''}</label>
               <div className="assignee-check-grid">
@@ -2058,7 +2076,7 @@ function TasksPageInner() {
               <p style={{ fontSize: 11.5, color: 'var(--ink-faint)', margin: '2px 0 14px' }}>কোন দিনের টাস্ক হিসেবে এটা তালিকায় দেখাবে — ডেডলাইনের থেকে আলাদা হতে পারে।</p>
 
               <label className="field-label">ডেডলাইন (ঐচ্ছিক)</label>
-              <input className="field-input" type="date" value={newDueDate} onChange={(e) => setNewDueDate(e.target.value)} />
+              <input className="field-input" type="date" value={newDueDate} min={newMilestone?.start_date ?? undefined} max={newMilestone?.due_date ?? undefined} required={!!newMilestone} onChange={(e) => setNewDueDate(e.target.value)} />
 
               <label className="field-label">Estimated hours (optional)</label>
               <input className="field-input" type="number" inputMode="decimal" min="0" step="0.5" placeholder="e.g. 4" value={newEstimate} onChange={(e) => setNewEstimate(e.target.value)} />
@@ -2099,7 +2117,7 @@ function TasksPageInner() {
               <div className="edit-field-row">
                 <div>
                   <label className="field-label">প্রজেক্ট</label>
-                  <select className="field-input" value={editForm.projectId} onChange={(e) => setEditForm((f) => ({ ...f, projectId: e.target.value }))}>
+                  <select className="field-input" value={editForm.projectId} onChange={(e) => { setEditForm((f) => ({ ...f, projectId: e.target.value })); setEditMilestone(undefined); }}>
                     <option value="">কোনো প্রজেক্ট নেই</option>
                     {projectOptions.map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
@@ -2136,6 +2154,17 @@ function TasksPageInner() {
                 </div>
               </div>
 
+              <MilestoneSelect
+                key={editTaskId ?? ''}
+                projectId={editForm.projectId}
+                loadTaskId={editTaskId}
+                value={editMilestone?.id ?? ''}
+                onChange={(_, m) => {
+                  setEditMilestone(m);
+                  if (m) setEditForm((f) => ({ ...f, dueDate: clampDay(f.dueDate || todayISO(), m, todayISO()) }));
+                }}
+              />
+
               <label className="field-label">Assigned Date <span style={{ color: 'var(--danger)' }}>*</span></label>
               <input
                 className="field-input"
@@ -2146,7 +2175,7 @@ function TasksPageInner() {
               />
 
               <label className="field-label">ডেডলাইন (ঐচ্ছিক)</label>
-              <input className="field-input" type="date" value={editForm.dueDate} onChange={(e) => setEditForm((f) => ({ ...f, dueDate: e.target.value }))} />
+              <input className="field-input" type="date" value={editForm.dueDate} min={editMilestone?.start_date ?? undefined} max={editMilestone?.due_date ?? undefined} required={!!editMilestone} onChange={(e) => setEditForm((f) => ({ ...f, dueDate: e.target.value }))} />
 
               <label className="field-label">Estimated hours (optional)</label>
               <input className="field-input" type="number" inputMode="decimal" min="0" step="0.5" placeholder="e.g. 4" value={editForm.estimate} onChange={(e) => setEditForm((f) => ({ ...f, estimate: e.target.value }))} />

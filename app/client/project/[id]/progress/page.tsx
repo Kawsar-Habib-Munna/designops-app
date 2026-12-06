@@ -13,7 +13,7 @@ import { fetchOwnClientProject } from '@/lib/clientPortal';
 import { formatDate } from '@/lib/format';
 import '../../../client-shared.css';
 
-type Milestone = { id: string; title: string; description: string | null; due_date: string | null; completed_at: string | null; progress: number | null };
+type Milestone = { id: string; title: string; description: string | null; start_date?: string | null; due_date: string | null; completed_at: string | null; progress: number | null };
 type ProjectInfo = { id: string; name: string; progress: number | null };
 
 export default function ClientProgressPage() {
@@ -33,12 +33,12 @@ export default function ClientProgressPage() {
           router.replace('/client/dashboard');
           return;
         }
-        const [projectRes, milestonesRes] = await Promise.all([
-          supabase.from('projects').select('id, name, progress').eq('id', projectId).maybeSingle(),
-          supabase.from('milestones').select('id, title, description, due_date, completed_at, progress').eq('project_id', projectId).order('position'),
-        ]);
+        const cols = 'id, title, description, due_date, completed_at, progress';
+        const list = (c: string) => supabase.from('milestones').select(c).eq('project_id', projectId).order('position');
+        const [projectRes, dated] = await Promise.all([supabase.from('projects').select('id, name, progress').eq('id', projectId).maybeSingle(), list(cols + ', start_date')]);
+        const milestonesRes = dated.error ? await list(cols) : dated;
         setProject((projectRes.data as ProjectInfo) ?? null);
-        setMilestones((milestonesRes.data as Milestone[]) ?? []);
+        setMilestones((milestonesRes.data as unknown as Milestone[]) ?? []);
         setLoading(false);
       } catch {
         router.replace('/client/sign-in');
@@ -84,9 +84,12 @@ export default function ClientProgressPage() {
                         {m.title}
                       </span>
                       {m.completed_at && <div className="cp-item-meta">Completed {formatDate(m.completed_at)}</div>}
-                      {!m.completed_at && m.due_date && <div className="cp-item-meta">Expected {formatDate(m.due_date)}</div>}
+                      {!m.completed_at && m.due_date && <div className="cp-item-meta">{m.start_date ? `${formatDate(m.start_date)} – ${formatDate(m.due_date)}` : `Expected ${formatDate(m.due_date)}`}</div>}
                     </div>
-                    <span className={`cp-badge ${status === 'done' ? 'cp-badge-success' : 'cp-badge-pending'}`}>{status === 'done' ? 'Done' : status === 'active' ? 'In Progress' : 'Pending'}</span>
+                    <span className={`cp-badge ${status === 'done' ? 'cp-badge-success' : 'cp-badge-pending'}`}>{status === 'done' ? 'Done' : status === 'active' ? `In Progress · ${m.progress ?? 0}%` : 'Pending'}</span>
+                  </div>
+                  <div role="progressbar" aria-valuenow={status === 'done' ? 100 : m.progress ?? 0} aria-valuemin={0} aria-valuemax={100} aria-label={`${m.title} progress`} style={{ height: 5, marginTop: 10, borderRadius: 99, background: 'rgba(128,128,128,.18)', overflow: 'hidden' }}>
+                    <div style={{ height: '100%', width: `${status === 'done' ? 100 : Math.min(100, m.progress ?? 0)}%`, borderRadius: 99, background: status === 'done' ? '#1a8a5a' : 'var(--accent)' }} />
                   </div>
                   {m.description && <p className="cp-item-desc">{m.description}</p>}
                 </div>

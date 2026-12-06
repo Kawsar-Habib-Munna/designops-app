@@ -28,6 +28,9 @@ import RichTextField from '@/app/components/RichTextField';
 import RichText from '@/app/components/RichText';
 import { useAppShell } from '@/app/components/appShellContext';
 import ChangeManagerModal from '@/app/components/ChangeManagerModal';
+import ProjectMilestones from '@/app/components/ProjectMilestones';
+import MilestoneSelect from '@/app/components/MilestoneSelect';
+import { clampDay, projectPct, type Milestone } from '@/lib/milestones';
 import ClientAvatar from '@/app/components/ClientAvatar';
 import { uploadFileToDrive, guessFileType, driveThumbnailUrl } from '@/lib/driveUpload';
 
@@ -231,7 +234,6 @@ type ProjectAttachment = { id: string; file_name: string; file_type: string | nu
 type ProjectActivity = { id: string; action?: string | null; detail: string | null; created_at: string; profiles: { full_name: string } | null };
 type NextMeeting = { id: string; title: string; meeting_date: string; meeting_time: string | null };
 type TeamEntry = { id: string; name: string; role: string | null; avatar_color: string | null; avatar_url: string | null; activeTasks: number };
-type Milestone = { id: string; title: string; due_date: string | null; completed_at: string | null; progress: number | null };
 
 function daysFromNowISO(days: number) {
   return new Date(Date.now() + days * 86400000).toISOString().slice(0, 10);
@@ -580,10 +582,8 @@ export default function ProjectDetailPage() {
   const [creatingTask, setCreatingTask] = useState(false);
   const [taskFormError, setTaskFormError] = useState<string | null>(null);
 
-  const [showMilestoneModal, setShowMilestoneModal] = useState(false);
-  const [newMilestoneTitle, setNewMilestoneTitle] = useState('');
-  const [newMilestoneDueDate, setNewMilestoneDueDate] = useState('');
-  const [creatingMilestone, setCreatingMilestone] = useState(false);
+  const [msReady, setMsReady] = useState(false); // milestone dates and automatic progress are set up
+  const [tMilestone, setTMilestone] = useState<Milestone | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -607,12 +607,13 @@ export default function ProjectDetailPage() {
     run();
   }, [user, projectId]);
 
-  async function openTaskModal(assigneeId: string | null = null) {
+  async function openTaskModal(assigneeId: string | null = null, milestone: Milestone | null = null) {
     setTTitle('');
     setTDescription('');
     setTAssignee(assigneeId);
     setTPriority('normal');
-    setTDue('');
+    setTMilestone(milestone);
+    setTDue(milestone ? clampDay(todayISO(), milestone, todayISO()) : '');
     setTaskFormError(null);
     setShowTaskModal(true);
     if (members.length === 0) {
@@ -624,6 +625,10 @@ export default function ProjectDetailPage() {
   async function handleCreateTask(e: FormEvent) {
     e.preventDefault();
     if (!tTitle.trim() || !tAssignee || !user) return;
+    if (tMilestone && (!tDue || tDue !== clampDay(tDue, tMilestone, tDue))) {
+      setTaskFormError('The deadline must be inside the milestone.');
+      return;
+    }
 
     setCreatingTask(true);
     setTaskFormError(null);
@@ -636,6 +641,7 @@ export default function ProjectDetailPage() {
         assignee_id: tAssignee,
         priority: tPriority,
         due_date: tDue || null,
+        ...(tMilestone ? { milestone_id: tMilestone.id } : {}),
         assigned_date: todayISO(),
         status: 'todo',
         workflow_stage: 'backlog',
@@ -675,36 +681,11 @@ export default function ProjectDetailPage() {
     setShowTaskModal(false);
   }
 
-  async function handleCreateMilestone(e: FormEvent) {
-    e.preventDefault();
-    if (!newMilestoneTitle.trim()) return;
-
-    setCreatingMilestone(true);
-    const { data, error } = await supabase
-      .from('milestones')
-      .insert({ project_id: projectId, title: newMilestoneTitle.trim(), due_date: newMilestoneDueDate || null, progress: 0 })
-      .select('id, title, due_date, completed_at, progress')
-      .single();
-
-    if (error) {
-      setError(error.message);
-    } else if (data) {
-      setMilestones((prev) => [...prev, data as Milestone]);
-    }
-
-    setNewMilestoneTitle('');
-    setNewMilestoneDueDate('');
-    setCreatingMilestone(false);
-    setShowMilestoneModal(false);
-  }
-
-  async function toggleMilestone(m: Milestone) {
-    const isDone = !!m.completed_at;
-    const patch = isDone ? { completed_at: null, progress: m.progress ?? 0 } : { completed_at: todayISO(), progress: 100 };
-
-    setMilestones((prev) => prev.map((x) => (x.id === m.id ? { ...x, ...patch } : x)));
-    const { error } = await supabase.from('milestones').update(patch).eq('id', m.id);
-    if (error) setError(error.message);
+  // work ticked inside the milestones panel: read the tasks and the project again
+  async function refreshWork() {
+    const result = await fetchProjectData(projectId);
+    if (result.project) setProject(result.project);
+    setTasks(result.tasks);
   }
 
   // Screen 23/24 — Final Delivery ও Project Completion। ভারী নতুন পেজের বদলে এই
@@ -734,7 +715,9 @@ export default function ProjectDetailPage() {
   if (!user) return <SignInScreen />;
 
   const doneTaskCount = tasks.filter((t) => t.status === 'done').length;
-  const computedProgress = tasks.length > 0 ? Math.round((doneTaskCount / tasks.length) * 100) : 0;
+  // with milestones set up the progress follows them (the same number the client sees); otherwise finished tasks
+  const milestoneProgress = msReady ? projectPct(milestones) : null;
+  const computedProgress = project?.status === 'completed' ? 100 : milestoneProgress ?? (tasks.length > 0 ? Math.round((doneTaskCount / tasks.length) * 100) : 0);
 
   if (loading) {
     return (
@@ -1429,64 +1412,16 @@ export default function ProjectDetailPage() {
               {/* ---------- side column ---------- */}
               <aside className="pd-side">
                 {/* Milestones */}
-                <section className="pdm" id="milestones">
-                  <div className="pdm-head">
-                    <span className="pdm-badge"><Icon name="milestone" size={16} /></span>
-                    <div className="pdm-head-text">
-                      <div className="pdm-title">Milestones <span className="pdm-count tabular">{milestones.length}</span></div>
-                      <div className="pdm-sub">{milestones.length === 0 ? 'Break the project into key stages' : `${milestones.filter((m) => !!m.completed_at).length} of ${milestones.length} done`}</div>
-                    </div>
-                    <button className="btn btn-ghost btn-sm" onClick={() => setShowMilestoneModal(true)}><Icon name="plus" size={13} /> Add milestone</button>
-                  </div>
-                  {milestones.length === 0 ? (
-                    <div className="pdm-empty">
-                      <span className="pdm-empty-icon"><Icon name="milestone" size={18} /></span>
-                      <strong>No milestones yet</strong>
-                      <span>Add the first one to track the main stages of this project.</span>
-                    </div>
-                  ) : (
-                    <ol className="pdm-list">
-                      {milestones.map((m, i) => {
-                        const isDone = !!m.completed_at;
-                        const pct = isDone ? 100 : Math.min(100, m.progress ?? 0);
-                        const left = m.due_date && !isDone ? daysBetween(today, m.due_date) : null;
-                        const late = left !== null && left < 0;
-                        return (
-                          <li className={`pdm-item${isDone ? ' done' : ''}${late ? ' late' : ''}`} key={m.id}>
-                            <button type="button" className="pdm-node" onClick={() => toggleMilestone(m)} aria-label={isDone ? 'Mark as not done' : 'Mark as done'} title={isDone ? 'Mark as not done' : 'Mark as done'}>
-                              {isDone ? <Icon name="tick" size={13} /> : <span className="tabular">{i + 1}</span>}
-                            </button>
-                            <div className="pdm-card">
-                              <div className="pdm-info">
-                                <div className="pdm-name">{m.title}</div>
-                                <div className="pdm-meta">
-                                  <Icon name="calendar" size={13} />
-                                  {isDone
-                                    ? `Completed ${new Date(m.completed_at as string).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' })}`
-                                    : `Due ${m.due_date ? new Date(m.due_date).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'not set'}`}
-                                  {left !== null && (
-                                    <span className={`pdm-chip ${late ? 'danger' : left <= 7 ? 'warn' : 'ok'}`}>
-                                      {late ? `${Math.abs(left)} ${Math.abs(left) === 1 ? 'day' : 'days'} overdue` : left === 0 ? 'Due today' : `${left} ${left === 1 ? 'day' : 'days'} left`}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                              <div className="pdm-ring" aria-label={`${pct}% complete`}>
-                                <svg viewBox="0 0 40 40">
-                                  <circle cx="20" cy="20" r="16" fill="none" stroke="var(--border-soft)" strokeWidth="4" />
-                                  {pct > 0 && (
-                                    <circle cx="20" cy="20" r="16" fill="none" stroke={isDone ? 'var(--positive)' : late ? 'var(--danger)' : 'var(--accent)'} strokeWidth="4" strokeLinecap="round" strokeDasharray="100.53" strokeDashoffset={100.53 - (pct / 100) * 100.53} transform="rotate(-90 20 20)" />
-                                  )}
-                                </svg>
-                                <span className="tabular">{pct}%</span>
-                              </div>
-                            </div>
-                          </li>
-                        );
-                      })}
-                    </ol>
-                  )}
-                </section>
+                <ProjectMilestones
+                  projectId={projectId}
+                  version={tasks.map((t) => `${t.id}:${t.status}:${t.progress}:${t.due_date}`).join('|')}
+                  onData={(list, ready) => {
+                    setMilestones(list);
+                    setMsReady(ready);
+                  }}
+                  onChanged={() => void refreshWork()}
+                  onAddTask={(m) => void openTaskModal(null, m)}
+                />
 
                 {/* Team */}
                 <section className="pdt2" id="team">
@@ -1733,6 +1668,15 @@ export default function ProjectDetailPage() {
                 ))}
               </div>
 
+              <MilestoneSelect
+                projectId={projectId}
+                value={tMilestone?.id ?? ''}
+                onChange={(_, m) => {
+                  setTMilestone(m);
+                  if (m) setTDue((d) => clampDay(d || todayISO(), m, todayISO()));
+                }}
+              />
+
               <div className="pd-task-row">
                 <div>
                   <label className="field-label">Priority</label>
@@ -1744,7 +1688,7 @@ export default function ProjectDetailPage() {
                 </div>
                 <div>
                   <label className="field-label">Deadline</label>
-                  <input className="field-input" type="date" value={tDue} onChange={(e) => setTDue(e.target.value)} />
+                  <input className="field-input" type="date" value={tDue} min={tMilestone?.start_date ?? undefined} max={tMilestone?.due_date ?? undefined} required={!!tMilestone} onChange={(e) => setTDue(e.target.value)} />
                 </div>
               </div>
 
@@ -1754,32 +1698,6 @@ export default function ProjectDetailPage() {
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowTaskModal(false)} disabled={creatingTask}>Cancel</button>
                 <button type="submit" className="btn btn-accent btn-sm" disabled={creatingTask || !tTitle.trim() || !tAssignee}>
                   {creatingTask ? 'Assigning…' : 'Assign task'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      {showMilestoneModal && (
-        <div
-          className="modal-overlay"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setShowMilestoneModal(false);
-          }}
-        >
-          <div className="modal-box">
-            <div className="modal-title">নতুন মাইলস্টোন যোগ করুন</div>
-            <form onSubmit={handleCreateMilestone}>
-              <label className="field-label">শিরোনাম</label>
-              <input className="field-input" type="text" value={newMilestoneTitle} onChange={(e) => setNewMilestoneTitle(e.target.value)} placeholder="যেমন: ওয়্যারফ্রেম ও IA" autoFocus required />
-
-              <label className="field-label">ডেডলাইন</label>
-              <input className="field-input" type="date" value={newMilestoneDueDate} onChange={(e) => setNewMilestoneDueDate(e.target.value)} />
-
-              <div className="modal-foot">
-                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowMilestoneModal(false)}>বাতিল</button>
-                <button type="submit" className="btn btn-accent btn-sm" disabled={creatingMilestone || !newMilestoneTitle.trim()}>
-                  {creatingMilestone ? 'তৈরি হচ্ছে…' : 'মাইলস্টোন তৈরি করুন'}
                 </button>
               </div>
             </form>

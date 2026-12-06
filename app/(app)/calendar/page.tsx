@@ -218,6 +218,7 @@ export default function CalendarPage() {
   const [showMilestoneModal, setShowMilestoneModal] = useState(false);
   const [msProjectId, setMsProjectId] = useState('');
   const [msTitle, setMsTitle] = useState('');
+  const [msStartDate, setMsStartDate] = useState('');
   const [msDueDate, setMsDueDate] = useState('');
   const [savingMilestone, setSavingMilestone] = useState(false);
 
@@ -427,7 +428,7 @@ export default function CalendarPage() {
     e.preventDefault();
     if (!msProjectId || !msTitle.trim()) return;
     setSavingMilestone(true);
-    const { data, error } = await supabase.from('milestones').insert({ project_id: msProjectId, title: msTitle.trim(), due_date: msDueDate || null, progress: 0 }).select('id, project_id, title, due_date, completed_at, progress, projects(name)').single();
+    const { data, error } = await supabase.from('milestones').insert({ project_id: msProjectId, title: msTitle.trim(), ...(msStartDate ? { start_date: msStartDate } : {}), due_date: msDueDate || null, progress: 0 }).select('id, project_id, title, due_date, completed_at, progress, projects(name)').single();
     setSavingMilestone(false);
     if (error) {
       setError(error.message);
@@ -436,6 +437,7 @@ export default function CalendarPage() {
     if (data) setMilestones((prev) => [...prev, data as unknown as MilestoneItem]);
     setMsProjectId('');
     setMsTitle('');
+    setMsStartDate('');
     setMsDueDate('');
     setShowMilestoneModal(false);
   }
@@ -1065,8 +1067,10 @@ export default function CalendarPage() {
               </select>
               <label className="field-label">শিরোনাম</label>
               <input className="field-input" type="text" value={msTitle} onChange={(e) => setMsTitle(e.target.value)} placeholder="যেমন: ওয়্যারফ্রেম ও IA" autoFocus required />
+              <label className="field-label">শুরুর তারিখ</label>
+              <input className="field-input" type="date" value={msStartDate} max={msDueDate || undefined} onChange={(e) => setMsStartDate(e.target.value)} />
               <label className="field-label">ডেডলাইন</label>
-              <input className="field-input" type="date" value={msDueDate} onChange={(e) => setMsDueDate(e.target.value)} />
+              <input className="field-input" type="date" value={msDueDate} min={msStartDate || undefined} required={!!msStartDate} onChange={(e) => setMsDueDate(e.target.value)} />
               <div className="modal-foot">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowMilestoneModal(false)}>বাতিল</button>
                 <button type="submit" className="btn btn-accent btn-sm" disabled={savingMilestone || !msProjectId || !msTitle.trim()}>{savingMilestone ? 'তৈরি হচ্ছে…' : 'তৈরি করুন'}</button>
