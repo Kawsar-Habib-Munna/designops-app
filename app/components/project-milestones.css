@@ -53,3 +53,6 @@
 .pms-row { flex-wrap: wrap; align-items: flex-start; }
 .pms-foot { flex-basis: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0 0 44px; border-top: 1px solid var(--border-soft, var(--border)); }
 @media (max-width: 640px) { .pms-foot { padding-left: 0; } .pms-info { flex-basis: calc(100% - 52px); } }
+
+.pms-complete { border: 1px solid var(--positive); background: transparent; color: var(--positive); font-weight: 700; }
+.pms-complete:hover { background: var(--positive); color: #fff; }

@@ -286,7 +286,7 @@ async function fetchProjectData(projectId: string) {
           .eq('entity_type', 'task')
           .in('entity_id', taskIds)
           .order('created_at', { ascending: false })
-          .limit(12)
+          .limit(60)
       : Promise.resolve({ data: [], error: null }),
     clientId
       ? supabase
@@ -373,6 +373,7 @@ export default function ProjectDetailPage() {
   };
   const [filesTick, setFilesTick] = useState(0);
   const [filePage, setFilePage] = useState(0);
+  const [actPage, setActPage] = useState(0);
 
   // ---- notes: private to the team, saved in the project_notes table ----
   const [notes, setNotes] = useState<ProjectNote[]>([]);
@@ -714,6 +715,11 @@ export default function ProjectDetailPage() {
   if (sessionLoading) return null;
   if (!user) return <SignInScreen />;
 
+  // Recent Activity: five at a time
+  const ACT_SIZE = 5;
+  const actPages = Math.max(1, Math.ceil(activity.length / ACT_SIZE));
+  const actCurrent = Math.min(actPage, actPages - 1);
+  const actShown = activity.slice(actCurrent * ACT_SIZE, actCurrent * ACT_SIZE + ACT_SIZE);
   const doneTaskCount = tasks.filter((t) => t.status === 'done').length;
   // with milestones set up the progress follows them (the same number the client sees); otherwise finished tasks
   const milestoneProgress = msReady ? projectPct(milestones) : null;
@@ -1313,7 +1319,25 @@ export default function ProjectDetailPage() {
                   )}
                 </section>
 
-                {/* Files */}
+                {/* Milestones (was the Files position) */}
+                <ProjectMilestones
+                  projectId={projectId}
+                  version={tasks.map((t) => `${t.id}:${t.status}:${t.progress}:${t.due_date}`).join('|')}
+                  onData={(list, ready) => {
+                    setMilestones(list);
+                    setMsReady(ready);
+                  }}
+                  onChanged={() => void refreshWork()}
+                  onAddTask={(m) => void openTaskModal(null, m)}
+                />
+
+
+
+              </div>
+
+              {/* ---------- side column ---------- */}
+              <aside className="pd-side">
+                {/* Files (was the Milestones position) */}
                 {(() => {
                   const items = [
                     ...projectFiles.map((x) => ({ id: `c-${x.id}`, name: x.name, type: x.file_type ?? 'other', url: x.drive_url, when: x.created_at, tag: x.hidden_from_client ? 'Private' : 'Shared', by: x.uploaded_by === 'client' ? 'Client' : 'Team' })),
@@ -1405,23 +1429,6 @@ export default function ProjectDetailPage() {
                     </section>
                   );
                 })()}
-
-
-              </div>
-
-              {/* ---------- side column ---------- */}
-              <aside className="pd-side">
-                {/* Milestones */}
-                <ProjectMilestones
-                  projectId={projectId}
-                  version={tasks.map((t) => `${t.id}:${t.status}:${t.progress}:${t.due_date}`).join('|')}
-                  onData={(list, ready) => {
-                    setMilestones(list);
-                    setMsReady(ready);
-                  }}
-                  onChanged={() => void refreshWork()}
-                  onAddTask={(m) => void openTaskModal(null, m)}
-                />
 
                 {/* Team */}
                 <section className="pdt2" id="team">
@@ -1528,7 +1535,7 @@ export default function ProjectDetailPage() {
                 ) : (
                   <div className="pda2-body">
                     {(['Today', 'Yesterday', 'Earlier'] as const).map((group) => {
-                      const rows = activity.filter((a) => activityGroupOf(a.created_at) === group);
+                      const rows = actShown.filter((a) => activityGroupOf(a.created_at) === group);
                       if (rows.length === 0) return null;
                       return (
                         <div className="pda2-group" key={group}>
@@ -1550,6 +1557,23 @@ export default function ProjectDetailPage() {
                         </div>
                       );
                     })}
+                    {activity.length > ACT_SIZE && (
+                      <nav className="pdf-pager pda2-pager" aria-label="Activity pages">
+                        <span className="pdf-pager-info">Showing <b className="tabular">{actCurrent * ACT_SIZE + 1}–{Math.min(activity.length, (actCurrent + 1) * ACT_SIZE)}</b> of <b className="tabular">{activity.length}</b></span>
+                        <div className="pdf-pager-controls">
+                          <button type="button" className="pdf-pg" disabled={actCurrent === 0} onClick={() => setActPage(actCurrent - 1)} aria-label="Previous page"><Icon name="back" size={13} /></button>
+                          {Array.from({ length: actPages }, (_, i) => i)
+                            .filter((i) => i === 0 || i === actPages - 1 || Math.abs(i - actCurrent) <= 1)
+                            .map((i, idx, arr) => (
+                              <span className="pdf-pg-wrap" key={i}>
+                                {idx > 0 && i - arr[idx - 1] > 1 && <span className="pdf-pg-gap">…</span>}
+                                <button type="button" className={`pdf-pg num${i === actCurrent ? ' active' : ''}`} onClick={() => setActPage(i)} aria-current={i === actCurrent ? 'page' : undefined}>{i + 1}</button>
+                              </span>
+                            ))}
+                          <button type="button" className="pdf-pg next" disabled={actCurrent >= actPages - 1} onClick={() => setActPage(actCurrent + 1)} aria-label="Next page"><Icon name="back" size={13} /></button>
+                        </div>
+                      </nav>
+                    )}
                   </div>
                 )}
               </section>

@@ -1438,3 +1438,6 @@
 
 /* project activity: a dotted connector */
 .projdetail-root .pda2-row:not(:last-child)::before{border-left:2px dotted color-mix(in srgb,var(--accent) 45%,var(--border));}
+
+/* Recent Activity pager sits under the list */
+.projdetail-root .pda2-pager { margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); }

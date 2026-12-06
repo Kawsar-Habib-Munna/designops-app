@@ -31,6 +31,7 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false); // only an admin can finish a whole milestone at once
   const onDataRef = useRef(onData);
   useEffect(() => {
     onDataRef.current = onData;
@@ -117,6 +118,44 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
         ? supabase.from('tasks').update(w.done ? { status: 'todo', workflow_stage: 'backlog' } : { status: 'done', workflow_stage: 'completed' }).eq('id', w.id)
         : supabase.from('todos').update(w.done ? { status: 'pending', completed_at: null } : { status: 'completed', completed_at: new Date().toISOString() }).eq('id', w.id),
     );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data: u } = await supabase.auth.getUser();
+      if (!u.user) return;
+      const p = await supabase.from('profiles').select('is_admin').eq('id', u.user.id).maybeSingle();
+      if (!cancelled) setIsAdmin(!!(p.data as { is_admin?: boolean } | null)?.is_admin);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // admin: every task and to-do under the milestone is marked done (a task's checklist is ticked too). The milestone then
+  // completes itself; with nothing under it, it is ticked directly.
+  async function completeMilestone(m: Milestone) {
+    const open = work.filter((w) => w.milestone_id === m.id && !w.done);
+    const count = work.filter((w) => w.milestone_id === m.id).length;
+    const what = open.length > 0 ? `Mark "${m.title}" complete? Its ${open.length} unfinished task${open.length === 1 ? '' : 's'} and to-do${open.length === 1 ? '' : 's'} will be marked done.` : `Mark "${m.title}" as complete?`;
+    if (!window.confirm(what)) return;
+    await run(async () => {
+      const taskIds = open.filter((w) => w.kind === 'task').map((w) => w.id);
+      const todoIds = open.filter((w) => w.kind === 'todo').map((w) => w.id);
+      if (taskIds.length > 0) {
+        const c = await supabase.from('checklist_items').update({ is_done: true }).in('task_id', taskIds);
+        if (c.error) return c;
+        const tk = await supabase.from('tasks').update({ status: 'done', workflow_stage: 'completed', progress: 100 }).in('id', taskIds);
+        if (tk.error) return tk;
+      }
+      if (todoIds.length > 0) {
+        const td = await supabase.from('todos').update({ status: 'completed', completed_at: new Date().toISOString() }).in('id', todoIds);
+        if (td.error) return td;
+      }
+      if (count === 0) return supabase.from('milestones').update({ completed_at: today, progress: 100 }).eq('id', m.id);
+      return { error: null };
+    });
+  }
 
   const doneCount = milestones.filter((m) => !!m.completed_at).length;
   const free = work.filter((w) => !w.milestone_id);
@@ -216,6 +255,7 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
                         <option value="">Add an existing task or to-do…</option>
                         {free.map((w) => <option key={`${w.kind}:${w.id}`} value={`${w.kind}:${w.id}`}>{w.kind === 'todo' ? 'To-do: ' : ''}{w.title}{w.due_date ? ` (${shortDay(w.due_date)})` : ''}</option>)}
                       </select>
+                      {isAdmin && !isDone && <button type="button" className="btn btn-sm pms-complete" onClick={() => void completeMilestone(m)}>✓ Mark milestone complete</button>}
                       <span className="pms-spacer" />
                       <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setError(null); setForm({ id: m.id, title: m.title, start: m.start_date ?? m.due_date ?? today, end: m.due_date ?? today }); }}>Edit dates</button>
                       <button type="button" className="btn btn-ghost btn-sm pms-danger" onClick={() => void remove(m)}>Delete</button>
