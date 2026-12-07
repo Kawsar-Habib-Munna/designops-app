@@ -1,0 +1,93 @@
+/* Tasks > Hired tasks */
+.ht { display: grid; gap: 18px; }
+.ht-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ht-h { margin: 0; font-size: 17px; font-weight: 800; color: var(--ink); }
+.ht-note { margin: 4px 0 0; max-width: 620px; font-size: 12.5px; line-height: 1.55; color: var(--ink-faint); }
+.ht-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.ht-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-soft); cursor: pointer; }
+.ht-toast { position: fixed; right: 24px; bottom: 24px; z-index: 300; padding: 10px 16px; border-radius: 10px; background: var(--ink); color: var(--surface); font-size: 13px; font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.ht-card { display: grid; gap: 10px; padding: 22px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.ht-empty { justify-items: start; }
+.ht-empty span { font-size: 13px; color: var(--ink-faint); }
+.ht-error { margin: 8px 0 0; font-size: 12.5px; color: var(--danger); }
+
+.ht-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; align-items: start; }
+.ht-person { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: 18px; display: grid; gap: 12px; }
+.ht-person-head { display: flex; align-items: center; gap: 12px; }
+.ht-avatar { flex: none; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 800; }
+.ht-person-name { flex: 1; min-width: 0; display: grid; }
+.ht-person-name b { font-size: 15px; color: var(--ink); }
+.ht-person-name small { font-size: 12px; color: var(--ink-faint); }
+.ht-icon { flex: none; width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 10px; background: transparent; color: var(--ink); font-size: 18px; line-height: 1; cursor: pointer; }
+.ht-icon:hover { background: var(--surface-muted); }
+.ht-person-tools { display: flex; gap: 14px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--border-soft, var(--border)); }
+.ht-person-tools button { padding: 0; border: none; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.ht-person-tools button.danger { color: var(--danger); }
+.ht-person-tools button:disabled { opacity: .4; cursor: default; }
+.ht-none { margin: 0; font-size: 12.5px; color: var(--ink-faint); }
+
+.ht-tasks { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.ht-task { display: flex; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-soft, var(--border)); }
+.ht-task:last-child { border-bottom: none; }
+.ht-circle { flex: none; width: 24px; height: 24px; margin-top: 1px; border: 1.5px solid var(--border); border-radius: 50%; background: var(--surface); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; }
+.ht-circle:hover { border-color: var(--positive); }
+.ht-task.done .ht-circle { border-color: var(--positive); background: var(--positive); }
+.ht-task-body { flex: 1; min-width: 0; }
+.ht-task-top { display: flex; align-items: flex-start; gap: 8px; }
+.ht-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 700; line-height: 1.35; color: var(--ink); overflow-wrap: anywhere; }
+.ht-task.done .ht-title { color: var(--ink-faint); text-decoration: line-through; }
+.ht-mini { flex: none; padding: 2px 8px; border: 1px solid var(--border); border-radius: 7px; background: transparent; font: inherit; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.ht-mini:hover { background: var(--surface-muted); }
+.ht-mini.danger { color: var(--danger); }
+.ht-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: 12px; color: var(--ink-faint); }
+.ht-meta b { color: var(--ink-soft); }
+.ht-prio.high { color: #a97a00; font-weight: 700; }
+.ht-prio.urgent, .ht-late { color: var(--danger); font-weight: 700; }
+.ht-desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-soft); overflow-wrap: anywhere; }
+.ht-steps { list-style: none; margin: 8px 0 0; padding: 0 0 0 4px; display: grid; gap: 6px; }
+.ht-steps button { display: flex; align-items: center; gap: 9px; padding: 0; border: none; background: none; font: inherit; font-size: 12.5px; color: var(--ink-soft); text-align: left; cursor: pointer; }
+.ht-steps button.done { color: var(--ink-faint); text-decoration: line-through; }
+.ht-steps i { flex: none; width: 16px; height: 16px; border: 1.5px solid var(--border); border-radius: 5px; display: inline-flex; align-items: center; justify-content: center; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; }
+.ht-steps button.done i { background: var(--positive); border-color: var(--positive); }
+
+.ht-steps-edit { display: grid; gap: 8px; margin-bottom: 14px; justify-items: start; }
+.ht-step-row { display: flex; gap: 8px; width: 100%; }
+.ht-step-row .field-input { margin: 0; flex: 1; }
+.ht-row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+.ht-import-list { display: grid; gap: 6px; margin-top: 14px; max-height: 240px; overflow: auto; }
+.ht-import-row { display: flex; gap: 10px; align-items: flex-start; padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.ht-import-row.skipped { opacity: .5; }
+.ht-import-body { display: grid; min-width: 0; }
+.ht-import-body b { font-size: 13px; color: var(--ink); }
+.ht-import-body small { font-size: 11.5px; color: var(--ink-faint); }
+
+/* preview and the page that becomes the PDF */
+.ht-overlay { position: fixed; inset: 0; z-index: 250; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(16, 16, 20, .55); }
+.ht-preview { display: flex; flex-direction: column; width: min(860px, 100%); max-height: 100%; border-radius: 14px; background: var(--surface); overflow: hidden; }
+.ht-preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.ht-preview-bar b { display: block; font-size: 15px; color: var(--ink); }
+.ht-preview-bar small { font-size: 12px; color: var(--ink-faint); }
+.ht-preview-scroll { overflow: auto; padding: 18px; background: #e8e8ec; }
+.ht-sheet { width: 794px; max-width: 100%; margin: 0 auto; padding: 36px 32px; background: #fff; color: #1a1a1a; font-family: 'Manrope', 'Google Sans', sans-serif; }
+.ht-sheet-head { display: flex; justify-content: space-between; align-items: flex-end; padding-bottom: 14px; border-bottom: 1px solid #dcdce2; }
+.ht-sheet-brand { font-size: 22px; font-weight: 800; letter-spacing: -.01em; }
+.ht-sheet-sub { margin-top: 2px; font-size: 12px; color: #7a7a85; }
+.ht-sheet-date { font-size: 12px; color: #7a7a85; }
+.ht-sheet-person { margin-top: 24px; }
+.ht-sheet-person h3 { margin: 0 0 8px; font-size: 15px; font-weight: 800; }
+.ht-sheet-person h3 small { font-weight: 500; color: #7a7a85; }
+.ht-sheet table { width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #dcdce2; }
+.ht-sheet th { padding: 9px 10px; text-align: left; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: #7a7a85; background: #f5f5f8; border-bottom: 1px solid #dcdce2; }
+.ht-sheet td { padding: 11px 10px; vertical-align: top; border-bottom: 1px solid #ececf1; }
+.ht-sheet tr:last-child td { border-bottom: none; }
+.ht-sheet td b { font-weight: 700; }
+.ht-sheet td.nowrap { white-space: nowrap; }
+.ht-sheet-desc { margin-top: 3px; font-size: 12px; color: #55555f; }
+.ht-sheet-step { margin-top: 3px; font-size: 12px; color: #55555f; }
+@media (max-width: 640px) { .ht-row3 { grid-template-columns: 1fr; } .ht-grid { grid-template-columns: minmax(0, 1fr); } .ht-sheet { padding: 22px 16px; } }
+
+.ht-back { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.ht-back:hover { background: var(--surface-muted); color: var(--ink); }
+
+.ht-avatar-sm { width: 28px; height: 28px; font-size: 11px; }
+.ht-newtag { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--warning-soft, rgba(214, 160, 20, .16)); color: var(--warning, #a97a00); font-size: 11px; font-weight: 700; }

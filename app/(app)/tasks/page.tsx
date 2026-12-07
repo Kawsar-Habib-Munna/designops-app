@@ -24,6 +24,7 @@ import { parseTaskText, matchMember } from '@/lib/taskImport';
 import SignInScreen from '@/app/components/SignInScreen';
 import Avatar from '@/app/components/Avatar';
 import MilestoneSelect from '@/app/components/MilestoneSelect';
+import HiredTasks from '@/app/components/HiredTasks';
 import { clampDay, type Milestone } from '@/lib/milestones';
 import RichTextField from '@/app/components/RichTextField';
 import RichText from '@/app/components/RichText';
@@ -251,7 +252,8 @@ function TasksPageInner() {
   const [advOpen, setAdvOpen] = useState(false);
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [filterMenuPos, setFilterMenuPos] = useState<{ top: number; left: number } | null>(null);
-  const [listScope, setListScope] = useState<WeeklyScope>('team');
+  // 'hired' (admin only): people hired for a project, with their own separate tasks
+  const [listScope, setListScope] = useState<WeeklyScope | 'hired'>('team');
   const [exportingPdf, setExportingPdf] = useState(false);
   const [sharingPdf, setSharingPdf] = useState(false);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
@@ -1377,6 +1379,11 @@ function TasksPageInner() {
             <button className={`scope-btn${listScope === 'team' ? ' active' : ''}`} onClick={() => setListScope('team')}>
               <Icon name="users2" size={13} /> Team tasks
             </button>
+            {profile?.is_admin && (
+              <button className={`scope-btn${listScope === 'hired' ? ' active' : ''}`} onClick={() => setListScope('hired')}>
+                <Icon name="user" size={13} /> Hired tasks
+              </button>
+            )}
           </div>
       </div>
     )}
@@ -1411,12 +1418,14 @@ function TasksPageInner() {
                   <Icon name="refresh" size={13} /> {reloading ? 'রিলোড হচ্ছে…' : 'রিলোড'}
                 </button>
                 <Link className="btn btn-ghost btn-sm" href="/board"><Icon name="layers" size={13} /> বোর্ড ভিউ</Link>
-                <button className="btn btn-ghost btn-sm" onClick={() => setShowImport(true)} title="Paste tasks written by ChatGPT or Claude"><Icon name="import" size={13} /> Import from AI</button>
+                {!(mainTab === 'list' && listScope === 'hired') && <button className="btn btn-ghost btn-sm" onClick={() => setShowImport(true)} title="Paste tasks written by ChatGPT or Claude"><Icon name="import" size={13} /> Import from AI</button>}
                 <button className="btn btn-ghost btn-sm" disabled title="শীঘ্রই আসছে"><Icon name="export" size={13} /> এক্সপোর্ট</button>
                 <button className="btn btn-ghost btn-sm" disabled title="শীঘ্রই আসছে"><Icon name="bookmark" size={13} /> Saved Views</button>
-                <button className="btn btn-accent" onClick={() => openCreateTask()}>
-                  <Icon name="plus" /> টাস্ক তৈরি
-                </button>
+                {!(mainTab === 'list' && listScope === 'hired') && (
+                  <button className="btn btn-accent" onClick={() => openCreateTask()}>
+                    <Icon name="plus" /> টাস্ক তৈরি
+                  </button>
+                )}
               </div>
             </div>
 
@@ -1428,7 +1437,9 @@ function TasksPageInner() {
               </div>
             )}
 
-            {mainTab === 'list' && (
+            {mainTab === 'list' && listScope === 'hired' && profile?.is_admin && <HiredTasks projects={projectOptions} userId={user?.id ?? null} onBack={() => setListScope('team')} />}
+
+            {mainTab === 'list' && listScope !== 'hired' && (
             <>
             {/* KPI summary */}
             <div className="kpi-grid">
