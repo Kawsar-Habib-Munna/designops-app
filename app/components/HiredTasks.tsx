@@ -628,19 +628,44 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const [busy, setBusy] = useState<'pdf' | 'image' | null>(null);
   const shown = people.filter((p) => (!personId || p.id === personId) && tasks.some((t) => t.person_id === p.id && t.status !== 'done'));
   const text = shareText(shown, tasks, projectName);
   const total = shown.reduce((n, p) => n + tasks.filter((t) => t.person_id === p.id && t.status !== 'done').length, 0);
   const title = personId ? shown[0]?.full_name ?? 'Hired tasks' : 'Hired tasks';
 
-  // the sheet as a PDF or as a picture
-  async function makeFile(kind: 'pdf' | 'image'): Promise<File> {
-    if (!sheet.current) throw new Error('sheet');
-    const blob = kind === 'pdf' ? (await renderReceiptPdf(sheet.current, { x: 10, y: 12 })).blob : await renderDocumentImage(sheet.current, { x: 10, y: 12 });
-    const who = personId && shown[0] ? '-' + shown[0].full_name.replace(/\s+/g, '-').toLowerCase() : '';
-    return new File([blob], `team-tasks${who}-${todayISO()}.${kind === 'pdf' ? 'pdf' : 'png'}`, { type: kind === 'pdf' ? 'application/pdf' : 'image/png' });
-  }
+  // The PDF and the picture are made first, as soon as the preview opens (and again if what it shows changes). The buttons
+  // stay off until both are ready: a share window has to open the moment a button is pressed, which is impossible while a file
+  // is still being drawn.
+  const key = `${personId ?? 'all'}|${text}`;
+  const [made, setMade] = useState<{ key: string; pdf: File | null; image: File | null } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const ready = !!made && made.key === key && !!made.pdf && !!made.image;
+  const failed = !!made && made.key === key && (!made.pdf || !made.image);
+
+  useEffect(() => {
+    if (total === 0) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        await document.fonts?.ready;
+        await new Promise((r) => window.setTimeout(r, 200)); // let the full-size copy finish drawing
+        if (cancelled || !sheet.current) return;
+        const who = personId && shown[0] ? '-' + shown[0].full_name.replace(/\s+/g, '-').toLowerCase() : '';
+        const name = (ext: string) => `team-tasks${who}-${todayISO()}.${ext}`;
+        const pdf = new File([(await renderReceiptPdf(sheet.current, { x: 10, y: 12 })).blob], name('pdf'), { type: 'application/pdf' });
+        if (cancelled || !sheet.current) return;
+        const image = new File([await renderDocumentImage(sheet.current, { x: 10, y: 12 })], name('png'), { type: 'image/png' });
+        if (!cancelled) setMade({ key, pdf, image });
+      } catch {
+        if (!cancelled) setMade({ key, pdf: null, image: null });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- key stands for what the sheet shows; attempt is the retry button
+  }, [key, total, attempt]);
+
   function save(file: File) {
     const url = URL.createObjectURL(file);
     const a = document.createElement('a');
@@ -649,35 +674,25 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
     a.click();
     URL.revokeObjectURL(url);
   }
-  async function download(kind: 'pdf' | 'image') {
-    setBusy(kind);
-    try {
-      save(await makeFile(kind));
-    } catch {
-      flash(`Could not create the ${kind === 'pdf' ? 'PDF' : 'image'}.`);
-    }
-    setBusy(null);
+  function download(kind: 'pdf' | 'image') {
+    const file = made?.[kind];
+    if (file) save(file);
   }
-  // opens the share window of the phone or computer with the file; where that is not possible the file is saved instead
+  // opens the share window of the phone or computer with the finished file; where that is not possible the file is saved instead
   async function share(kind: 'pdf' | 'image') {
-    setBusy(kind);
+    const file = made?.[kind];
+    if (!file) return;
     try {
-      const file = await makeFile(kind);
       if (navigator.canShare?.({ files: [file] })) {
-        try {
-          await navigator.share({ files: [file], title: 'Team tasks' });
-        } catch (e) {
-          if (!(e instanceof DOMException && e.name === 'AbortError')) throw e;
-        }
+        await navigator.share({ files: [file], title: 'Team tasks' });
       } else {
         save(file);
         flash('Sharing a file is not available here, so it was saved. Attach it in WhatsApp.');
         window.open('https://wa.me/', '_blank', 'noopener');
       }
-    } catch {
-      flash('Could not share the file.');
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === 'AbortError')) flash('Could not share the file.');
     }
-    setBusy(null);
   }
 
   // the sheet is always laid out at its full page width (so the PDF and the picture are the same on every screen); on a
@@ -728,12 +743,18 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
           <button type="button" className="ht-preview-close" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="ht-preview-actions">
-          <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('pdf')} disabled={!!busy || total === 0}>{busy === 'pdf' ? 'Creating…' : 'Share PDF'}</button>
-          <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('image')} disabled={!!busy || total === 0}>{busy === 'image' ? 'Creating…' : 'Share image'}</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('pdf')} disabled={!!busy || total === 0}>Download PDF</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('image')} disabled={!!busy || total === 0}>Download image</button>
+          <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('pdf')} disabled={!ready || total === 0}>{ready || total === 0 ? 'Share PDF' : 'Preparing…'}</button>
+          <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('image')} disabled={!ready || total === 0}>{ready || total === 0 ? 'Share image' : 'Preparing…'}</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => download('pdf')} disabled={!ready || total === 0}>Download PDF</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => download('image')} disabled={!ready || total === 0}>Download image</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => flash('Copied.'))}>Copy text</button>
         </div>
+        {total > 0 && (
+          <div className={`ht-preview-status${ready ? ' ok' : failed ? ' bad' : ''}`} role="status">
+            {ready ? '✓ The PDF and the image are ready' : failed ? 'Could not prepare the files. ' : 'Preparing the PDF and the image…'}
+            {failed && <button type="button" onClick={() => { setMade(null); setAttempt((n) => n + 1); }}>Try again</button>}
+          </div>
+        )}
         <div className="ht-preview-scroll" ref={scroll}>
           <div className="ht-sheet ht-sheet-view" style={{ zoom: scale }}>{sheetBody}</div>
         </div>

@@ -133,3 +133,9 @@
 }
 /* the same page on every screen: the mobile padding above only applies to what is seen, never to the file */
 @media (max-width: 640px) { .ht-sheet-capture { padding: 36px 32px; } .ht-sheet-view { padding: 36px 32px; } }
+
+.ht-preview-status { padding: 7px 18px; border-bottom: 1px solid var(--border); font-size: 12px; color: var(--ink-faint); }
+.ht-preview-status.ok { color: var(--positive); font-weight: 600; }
+.ht-preview-status.bad { color: var(--danger); }
+.ht-preview-status button { margin-left: 4px; padding: 0; border: none; background: none; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+@media (max-width: 640px) { .ht-preview-status { padding: 7px 14px; } }
