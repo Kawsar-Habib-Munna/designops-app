@@ -8,9 +8,10 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import './hired-tasks.css';
 import { supabase } from '@/lib/supabaseClient';
 import { todayISO } from '@/lib/format';
-import { renderReceiptPdf } from '@/lib/receiptPdf';
+import { renderDocumentImage, renderReceiptPdf } from '@/lib/receiptPdf';
 import { HIRED_SQL } from '@/lib/hiredSql';
 import { matchMember, parseTaskText } from '@/lib/taskImport';
+import { addDays } from '@/lib/milestones';
 import { fetchHired, PRIORITY_LABEL, shareText, shortDate, type HiredCheck, type HiredPerson, type HiredPriority, type HiredTask } from '@/lib/hired';
 
 type Project = { id: string; name: string };
@@ -24,7 +25,18 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
   const [loading, setLoading] = useState(true);
   const [people, setPeople] = useState<HiredPerson[]>([]);
   const [tasks, setTasks] = useState<HiredTask[]>([]);
-  const [showAll, setShowAll] = useState(false); // finished tasks are hidden unless asked for
+  // filters: finished tasks are hidden unless the status filter says otherwise
+  const [q, setQ] = useState('');
+  const [fPerson, setFPerson] = useState('');
+  const [fProject, setFProject] = useState('');
+  const [fStatus, setFStatus] = useState<'open' | 'done' | 'all'>('open');
+  const [fPrio, setFPrio] = useState<'' | HiredPriority>('');
+  const [fDue, setFDue] = useState<'' | 'overdue' | 'today' | 'week' | 'none'>('');
+  // date ranges: the day a task was given (assigned) and its due date
+  const [aFrom, setAFrom] = useState('');
+  const [aTo, setATo] = useState('');
+  const [dFrom, setDFrom] = useState('');
+  const [dTo, setDTo] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [personForm, setPersonForm] = useState<PersonForm | null>(null);
@@ -135,8 +147,44 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
     await reload();
   }
 
-  const shownTasks = (personId: string) => tasks.filter((t) => t.person_id === personId && (showAll || t.status !== 'done'));
-  const openCount = tasks.filter((t) => t.status !== 'done').length;
+  // every filter except the status one: it also decides what the preview and the shared sheet contain
+  const weekEnd = addDays(today, 6);
+  const matchesFilters = (t: HiredTask) => {
+    const needle = q.trim().toLowerCase();
+    if (needle && !`${t.title} ${t.description ?? ''} ${people.find((p) => p.id === t.person_id)?.full_name ?? ''}`.toLowerCase().includes(needle)) return false;
+    if (fPerson && t.person_id !== fPerson) return false;
+    if (fProject && (fProject === 'none' ? t.project_id !== null : t.project_id !== fProject)) return false;
+    if (fPrio && t.priority !== fPrio) return false;
+    const assigned = new Date(t.created_at).toLocaleDateString('en-CA'); // the day it was given, in local time
+    if (aFrom && assigned < aFrom) return false;
+    if (aTo && assigned > aTo) return false;
+    if ((dFrom || dTo) && !t.due_date) return false;
+    if (dFrom && t.due_date && t.due_date < dFrom) return false;
+    if (dTo && t.due_date && t.due_date > dTo) return false;
+    if (fDue === 'none') return !t.due_date;
+    if (fDue === 'overdue') return t.status !== 'done' && !!t.due_date && t.due_date < today;
+    if (fDue === 'today') return t.due_date === today;
+    if (fDue === 'week') return !!t.due_date && t.due_date >= today && t.due_date <= weekEnd;
+    return true;
+  };
+  const filteredTasks = tasks.filter((t) => matchesFilters(t) && (fStatus === 'all' || (fStatus === 'done' ? t.status === 'done' : t.status !== 'done')));
+  const shownTasks = (personId: string) => filteredTasks.filter((t) => t.person_id === personId);
+  const filtering = !!(q.trim() || fPerson || fProject || fPrio || fDue || aFrom || aTo || dFrom || dTo || fStatus !== 'open');
+  const visiblePeople = filtering ? people.filter((p) => shownTasks(p.id).length > 0) : people;
+  const previewTasks = tasks.filter(matchesFilters);
+  const openCount = previewTasks.filter((t) => t.status !== 'done').length;
+  const clearFilters = () => {
+    setQ('');
+    setFPerson('');
+    setFProject('');
+    setFPrio('');
+    setFDue('');
+    setAFrom('');
+    setATo('');
+    setDFrom('');
+    setDTo('');
+    setFStatus('open');
+  };
 
   if (loading) return <p className="ht-note">Loading…</p>;
   if (!ready) {
@@ -160,13 +208,56 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
           <p className="ht-note">People hired for a project. They have no login, only a name here. These tasks are never counted in any progress.</p>
         </div>
         <div className="ht-actions">
-          <label className="ht-check"><input type="checkbox" checked={showAll} onChange={(e) => setShowAll(e.target.checked)} /> Show finished</label>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPersonForm({ id: null, name: '', note: '' })}>+ Add person</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowImport(true)}>Import from AI</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview({ personId: null })} disabled={openCount === 0}>Preview</button>
           <button type="button" className="btn btn-accent btn-sm" onClick={() => openTask(people[0]?.id ?? '')} disabled={people.length === 0}>+ Hired task</button>
         </div>
       </div>
+
+      {people.length > 0 && (
+        <div className="ht-filters" role="search" aria-label="Filter hired tasks">
+          <input className="ht-f-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks or people…" aria-label="Search" />
+          <select value={fPerson} onChange={(e) => setFPerson(e.target.value)} aria-label="Person">
+            <option value="">All people</option>
+            {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+          </select>
+          <select value={fProject} onChange={(e) => setFProject(e.target.value)} aria-label="Project">
+            <option value="">All projects</option>
+            <option value="none">No project</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <select value={fStatus} onChange={(e) => setFStatus(e.target.value as 'open' | 'done' | 'all')} aria-label="Status">
+            <option value="open">Open</option>
+            <option value="done">Finished</option>
+            <option value="all">Open and finished</option>
+          </select>
+          <select value={fPrio} onChange={(e) => setFPrio(e.target.value as '' | HiredPriority)} aria-label="Priority">
+            <option value="">Any priority</option>
+            {(Object.keys(PRIORITY_LABEL) as HiredPriority[]).map((k) => <option key={k} value={k}>{PRIORITY_LABEL[k]}</option>)}
+          </select>
+          <select value={fDue} onChange={(e) => setFDue(e.target.value as typeof fDue)} aria-label="Due date">
+            <option value="">Any due status</option>
+            <option value="overdue">Overdue</option>
+            <option value="today">Due today</option>
+            <option value="week">Due in 7 days</option>
+            <option value="none">No due date</option>
+          </select>
+          <div className="ht-f-range" role="group" aria-label="Assigned date">
+            <span>Assigned</span>
+            <input type="date" value={aFrom} max={aTo || undefined} onChange={(e) => setAFrom(e.target.value)} aria-label="Assigned from" />
+            <i>–</i>
+            <input type="date" value={aTo} min={aFrom || undefined} onChange={(e) => setATo(e.target.value)} aria-label="Assigned to" />
+          </div>
+          <div className="ht-f-range" role="group" aria-label="Due date range">
+            <span>Due</span>
+            <input type="date" value={dFrom} max={dTo || undefined} onChange={(e) => setDFrom(e.target.value)} aria-label="Due from" />
+            <i>–</i>
+            <input type="date" value={dTo} min={dFrom || undefined} onChange={(e) => setDTo(e.target.value)} aria-label="Due to" />
+          </div>
+          {filtering && <button type="button" className="ht-f-clear" onClick={clearFilters}>Clear filters</button>}
+        </div>
+      )}
 
       {people.length === 0 ? (
         <div className="ht-card ht-empty">
@@ -179,7 +270,13 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
         </div>
       ) : (
         <div className="ht-grid">
-          {people.map((p) => {
+          {visiblePeople.length === 0 && (
+            <div className="ht-card ht-empty" style={{ gridColumn: '1 / -1' }}>
+              <strong>No tasks match these filters</strong>
+              <div><button type="button" className="btn btn-ghost btn-sm" onClick={clearFilters}>Clear filters</button></div>
+            </div>
+          )}
+          {visiblePeople.map((p) => {
             const mine = tasks.filter((t) => t.person_id === p.id);
             const done = mine.filter((t) => t.status === 'done').length;
             const list = shownTasks(p.id);
@@ -315,7 +412,7 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
       )}
 
       {showImport && <ImportModal people={people} projects={projects} userId={userId} onClose={() => setShowImport(false)} onDone={async (m) => { setShowImport(false); flash(m); await reload(); }} />}
-      {preview && <PreviewModal people={people} tasks={tasks} personId={preview.personId} projectName={projectName} onClose={() => setPreview(null)} flash={flash} />}
+      {preview && <PreviewModal people={people} tasks={previewTasks} personId={preview.personId} projectName={projectName} onClose={() => setPreview(null)} flash={flash} />}
     </div>
   );
 }
@@ -521,27 +618,56 @@ function ImportModal({ people, projects, userId, onClose, onDone }: { people: Hi
 // -------------------------------------------------------------------- preview, PDF and WhatsApp
 function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: { people: HiredPerson[]; tasks: HiredTask[]; personId: string | null; projectName: (id: string | null) => string | null; onClose: () => void; flash: (m: string) => void }) {
   const sheet = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<'pdf' | 'image' | null>(null);
   const shown = people.filter((p) => (!personId || p.id === personId) && tasks.some((t) => t.person_id === p.id && t.status !== 'done'));
   const text = shareText(shown, tasks, projectName);
   const total = shown.reduce((n, p) => n + tasks.filter((t) => t.person_id === p.id && t.status !== 'done').length, 0);
   const title = personId ? shown[0]?.full_name ?? 'Hired tasks' : 'Hired tasks';
 
-  async function pdf() {
-    if (!sheet.current) return;
-    setBusy(true);
+  // the sheet as a PDF or as a picture
+  async function makeFile(kind: 'pdf' | 'image'): Promise<File> {
+    if (!sheet.current) throw new Error('sheet');
+    const blob = kind === 'pdf' ? (await renderReceiptPdf(sheet.current, { x: 10, y: 12 })).blob : await renderDocumentImage(sheet.current, { x: 10, y: 12 });
+    const who = personId && shown[0] ? '-' + shown[0].full_name.replace(/\s+/g, '-').toLowerCase() : '';
+    return new File([blob], `team-tasks${who}-${todayISO()}.${kind === 'pdf' ? 'pdf' : 'png'}`, { type: kind === 'pdf' ? 'application/pdf' : 'image/png' });
+  }
+  function save(file: File) {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+  async function download(kind: 'pdf' | 'image') {
+    setBusy(kind);
     try {
-      const { blob } = await renderReceiptPdf(sheet.current, { x: 10, y: 12 });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `hired-tasks${personId && shown[0] ? '-' + shown[0].full_name.replace(/\s+/g, '-').toLowerCase() : ''}-${todayISO()}.pdf`;
-      a.click();
-      URL.revokeObjectURL(url);
+      save(await makeFile(kind));
     } catch {
-      flash('Could not create the PDF.');
+      flash(`Could not create the ${kind === 'pdf' ? 'PDF' : 'image'}.`);
     }
-    setBusy(false);
+    setBusy(null);
+  }
+  // opens the share window of the phone or computer with the file; where that is not possible the file is saved instead
+  async function share(kind: 'pdf' | 'image') {
+    setBusy(kind);
+    try {
+      const file = await makeFile(kind);
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: 'Team tasks' });
+        } catch (e) {
+          if (!(e instanceof DOMException && e.name === 'AbortError')) throw e;
+        }
+      } else {
+        save(file);
+        flash('Sharing a file is not available here, so it was saved. Attach it in WhatsApp.');
+        window.open('https://wa.me/', '_blank', 'noopener');
+      }
+    } catch {
+      flash('Could not share the file.');
+    }
+    setBusy(null);
   }
 
   return (
@@ -551,8 +677,10 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
           <div><b>{title}</b><small>{total} open task{total === 1 ? '' : 's'}</small></div>
           <div className="ht-actions">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => flash('Copied.'))}>Copy text</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void pdf()} disabled={busy}>{busy ? 'Creating…' : 'Download PDF'}</button>
-            <button type="button" className="btn btn-accent btn-sm" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener')}>Share on WhatsApp</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('pdf')} disabled={!!busy || total === 0}>{busy === 'pdf' ? 'Creating…' : 'Download PDF'}</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('image')} disabled={!!busy || total === 0}>{busy === 'image' ? 'Creating…' : 'Download image'}</button>
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('pdf')} disabled={!!busy || total === 0}>Share PDF</button>
+            <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('image')} disabled={!!busy || total === 0}>Share image</button>
             <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
           </div>
         </div>
@@ -561,7 +689,7 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
             <div className="ht-sheet-head">
               <div>
                 <div className="ht-sheet-brand">FLOW 53</div>
-                <div className="ht-sheet-sub">Tasks for hired people</div>
+                <div className="ht-sheet-sub">Team tasks</div>
               </div>
               <div className="ht-sheet-date">{shortDate(todayISO())}</div>
             </div>

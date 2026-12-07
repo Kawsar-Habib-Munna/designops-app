@@ -91,3 +91,25 @@
 
 .ht-avatar-sm { width: 28px; height: 28px; font-size: 11px; }
 .ht-newtag { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--warning-soft, rgba(214, 160, 20, .16)); color: var(--warning, #a97a00); font-size: 11px; font-weight: 700; }
+
+/* filters */
+.ht-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+.ht-filters select, .ht-f-search { height: 36px; padding: 0 12px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.ht-f-search { flex: 1 1 200px; min-width: 160px; }
+.ht-filters select { max-width: 180px; }
+.ht-f-clear { padding: 0 6px; border: none; background: none; font: inherit; font-size: 12.5px; font-weight: 700; color: var(--accent); cursor: pointer; }
+.ht-f-clear:hover { text-decoration: underline; }
+.ht-f-range { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px 0 12px; height: 36px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); }
+.ht-f-range span { font-size: 12px; font-weight: 700; color: var(--ink-faint); }
+.ht-f-range i { font-style: normal; color: var(--ink-faint); }
+.ht-f-range input { height: 30px; width: 128px; padding: 0 4px; border: none; background: transparent; color: var(--ink); font: inherit; font-size: 12.5px; }
+
+/* all the filters in one row (they shrink to fit; on a narrow screen the row scrolls sideways) */
+.ht-filters { flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 10px 12px; }
+.ht-filters > * { flex-shrink: 0; }
+.ht-f-search { flex: 1 1 140px; min-width: 110px; width: auto; }
+.ht-filters select { flex: 0 1 auto; width: auto; max-width: 128px; min-width: 0; padding: 0 8px; font-size: 12.5px; }
+.ht-f-range { flex: 0 1 auto; gap: 4px; padding: 0 6px 0 10px; }
+.ht-f-range span { font-size: 11.5px; }
+.ht-f-range input { width: 108px; font-size: 12px; }
+.ht-f-clear { white-space: nowrap; }

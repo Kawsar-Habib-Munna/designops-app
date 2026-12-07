@@ -72,9 +72,9 @@ function collectBreaks(node: HTMLElement, canvas: HTMLCanvasElement): number[] {
 }
 
 // a PNG of the document: the first A4 page (a receipt fits on one), or the whole tall image if it runs longer
-export async function renderDocumentImage(node: HTMLElement): Promise<Blob> {
+export async function renderDocumentImage(node: HTMLElement, margins?: { x?: number; y?: number }): Promise<Blob> {
   const canvas = await captureDocument(node);
-  const pages = composeA4Pages(canvas, collectBreaks(node, canvas));
+  const pages = composeA4Pages(canvas, collectBreaks(node, canvas), margins?.x ?? MARGIN_X, margins?.y ?? MARGIN_Y);
   const target = pages.length === 1 ? pages[0] : canvas;
   return new Promise<Blob>((resolve, reject) => {
     target.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image'))), 'image/png');
