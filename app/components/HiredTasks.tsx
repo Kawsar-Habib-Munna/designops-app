@@ -618,6 +618,16 @@ function ImportModal({ people, projects, userId, onClose, onDone }: { people: Hi
 // -------------------------------------------------------------------- preview, PDF and WhatsApp
 function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: { people: HiredPerson[]; tasks: HiredTask[]; personId: string | null; projectName: (id: string | null) => string | null; onClose: () => void; flash: (m: string) => void }) {
   const sheet = useRef<HTMLDivElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(1); // how much the visible sheet is shrunk to fit a narrow screen
+  useEffect(() => {
+    const el = scroll.current;
+    if (!el) return;
+    const fit = () => setScale(Math.min(1, Math.max(0.3, (el.clientWidth - 24) / 794)));
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const [busy, setBusy] = useState<'pdf' | 'image' | null>(null);
   const shown = people.filter((p) => (!personId || p.id === personId) && tasks.some((t) => t.person_id === p.id && t.status !== 'done'));
   const text = shareText(shown, tasks, projectName);
@@ -670,58 +680,66 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
     setBusy(null);
   }
 
+  // the sheet is always laid out at its full page width (so the PDF and the picture are the same on every screen); on a
+  // narrow screen the visible copy is shrunk to fit, and the file is made from the hidden full-size copy
+  const sheetBody = (
+    <>
+      <div className="ht-sheet-head">
+        <div>
+          <div className="ht-sheet-brand">FLOW 53</div>
+          <div className="ht-sheet-sub">Team tasks</div>
+        </div>
+        <div className="ht-sheet-date">{shortDate(todayISO())}</div>
+      </div>
+      {shown.length === 0 ? <p className="ht-none">Nothing open to share.</p> : shown.map((p) => {
+        const mine = tasks.filter((t) => t.person_id === p.id && t.status !== 'done');
+        return (
+          <div className="ht-sheet-person" key={p.id}>
+            <h3>{p.full_name}{p.note ? <small> · {p.note}</small> : null}</h3>
+            <table>
+              <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
+              <tbody>
+                {mine.map((t, i) => (
+                  <tr key={t.id}>
+                    <td>{i + 1}</td>
+                    <td>
+                      <b>{t.title}</b>
+                      {t.description && <div className="ht-sheet-desc">{t.description}</div>}
+                      {t.checklist.map((c, k) => <div className="ht-sheet-step" key={k}>{c.done ? '✓' : '○'} {c.label}</div>)}
+                    </td>
+                    <td>{projectName(t.project_id) ?? '—'}</td>
+                    <td>{PRIORITY_LABEL[t.priority]}</td>
+                    <td className="nowrap">{t.due_date ? shortDate(t.due_date) : '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </>
+  );
+
   return (
     <div className="ht-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ht-preview" role="dialog" aria-modal="true" aria-label="Preview">
         <div className="ht-preview-bar">
           <div><b>{title}</b><small>{total} open task{total === 1 ? '' : 's'}</small></div>
-          <div className="ht-actions">
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => flash('Copied.'))}>Copy text</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('pdf')} disabled={!!busy || total === 0}>{busy === 'pdf' ? 'Creating…' : 'Download PDF'}</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('image')} disabled={!!busy || total === 0}>{busy === 'image' ? 'Creating…' : 'Download image'}</button>
-            <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('pdf')} disabled={!!busy || total === 0}>Share PDF</button>
-            <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('image')} disabled={!!busy || total === 0}>Share image</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={onClose}>Close</button>
-          </div>
+          <button type="button" className="ht-preview-close" onClick={onClose} aria-label="Close">×</button>
         </div>
-        <div className="ht-preview-scroll">
-          <div className="ht-sheet" ref={sheet}>
-            <div className="ht-sheet-head">
-              <div>
-                <div className="ht-sheet-brand">FLOW 53</div>
-                <div className="ht-sheet-sub">Team tasks</div>
-              </div>
-              <div className="ht-sheet-date">{shortDate(todayISO())}</div>
-            </div>
-            {shown.length === 0 ? <p className="ht-none">Nothing open to share.</p> : shown.map((p) => {
-              const mine = tasks.filter((t) => t.person_id === p.id && t.status !== 'done');
-              return (
-                <div className="ht-sheet-person" key={p.id}>
-                  <h3>{p.full_name}{p.note ? <small> · {p.note}</small> : null}</h3>
-                  <table>
-                    <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
-                    <tbody>
-                      {mine.map((t, i) => (
-                        <tr key={t.id}>
-                          <td>{i + 1}</td>
-                          <td>
-                            <b>{t.title}</b>
-                            {t.description && <div className="ht-sheet-desc">{t.description}</div>}
-                            {t.checklist.map((c, k) => <div className="ht-sheet-step" key={k}>{c.done ? '✓' : '○'} {c.label}</div>)}
-                          </td>
-                          <td>{projectName(t.project_id) ?? '—'}</td>
-                          <td>{PRIORITY_LABEL[t.priority]}</td>
-                          <td className="nowrap">{t.due_date ? shortDate(t.due_date) : '—'}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              );
-            })}
-          </div>
+        <div className="ht-preview-actions">
+          <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('pdf')} disabled={!!busy || total === 0}>{busy === 'pdf' ? 'Creating…' : 'Share PDF'}</button>
+          <button type="button" className="btn btn-accent btn-sm" onClick={() => void share('image')} disabled={!!busy || total === 0}>{busy === 'image' ? 'Creating…' : 'Share image'}</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('pdf')} disabled={!!busy || total === 0}>Download PDF</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void download('image')} disabled={!!busy || total === 0}>Download image</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => flash('Copied.'))}>Copy text</button>
+        </div>
+        <div className="ht-preview-scroll" ref={scroll}>
+          <div className="ht-sheet ht-sheet-view" style={{ zoom: scale }}>{sheetBody}</div>
         </div>
       </div>
+      {/* the full-size copy the PDF and the picture are made from; never seen */}
+      <div className="ht-sheet ht-sheet-capture" ref={sheet} aria-hidden="true">{sheetBody}</div>
     </div>
   );
 }

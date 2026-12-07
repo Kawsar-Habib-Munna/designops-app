@@ -113,3 +113,23 @@
 .ht-f-range span { font-size: 11.5px; }
 .ht-f-range input { width: 108px; font-size: 12px; }
 .ht-f-clear { white-space: nowrap; }
+
+/* preview: the sheet keeps its page width (the file is made from the hidden copy); the visible one is shrunk to fit */
+.ht-sheet { max-width: none; }
+.ht-sheet-capture { position: fixed; top: 0; left: -99999px; pointer-events: none; }
+.ht-preview-bar { flex-wrap: nowrap; }
+.ht-preview-close { flex: none; width: 34px; height: 34px; border: none; border-radius: 50%; background: transparent; color: var(--ink-faint); font-size: 22px; line-height: 1; cursor: pointer; }
+.ht-preview-close:hover { background: var(--surface-muted); color: var(--ink); }
+.ht-preview-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 18px; border-bottom: 1px solid var(--border); }
+@media (max-width: 640px) {
+  .ht-overlay { padding: 0; align-items: stretch; }
+  .ht-preview { width: 100%; height: 100%; max-height: 100%; border-radius: 0; }
+  .ht-preview-bar { padding: 12px 14px; }
+  .ht-preview-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 10px 14px; }
+  .ht-preview-actions .btn { width: 100%; justify-content: center; min-height: 38px; }
+  .ht-preview-actions .btn:last-child { grid-column: 1 / -1; }
+  .ht-preview-scroll { flex: 1; min-height: 0; padding: 12px; }
+  .ht-sheet-view { margin: 0; }
+}
+/* the same page on every screen: the mobile padding above only applies to what is seen, never to the file */
+@media (max-width: 640px) { .ht-sheet-capture { padding: 36px 32px; } .ht-sheet-view { padding: 36px 32px; } }
