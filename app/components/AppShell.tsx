@@ -45,6 +45,7 @@ function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
 const NAV_ITEMS: { icon: IconName; label: string; href: string; adminOnly?: boolean }[] = [
   { icon: 'grid', label: 'Dashboard', href: '/dashboard' },
   { icon: 'folder', label: 'Projects', href: '/projects' },
+  { icon: 'bar', label: 'Control Center', href: '/pm', adminOnly: true },
   { icon: 'check', label: 'Tasks', href: '/tasks' },
   { icon: 'checklist', label: 'To-Do', href: '/todos' },
   { icon: 'calendar', label: 'Calendar', href: '/calendar' },
