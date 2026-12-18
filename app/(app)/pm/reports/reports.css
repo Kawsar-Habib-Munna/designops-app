@@ -1,0 +1,37 @@
+/* Portfolio reports. Header, cards, tabs, tables, panels and buttons come from projects.css / pm.css; this adds only what is new. */
+.pm-root .rp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .rp-bar { margin-bottom: 16px; }
+.pm-root .rp-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pm-root .rp-stats .pj-stat { padding: 18px 20px; }
+.pm-root .rp-stats .pj-stat-label { font-size: 12px; color: var(--ink-faint); }
+.pm-root .rp-stats .pj-stat-value { margin-top: 6px; font-size: 22px; font-weight: 800; color: var(--ink); }
+.pm-root .bad { color: var(--danger); font-weight: 700; }
+.pm-root .rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 24px 6px; }
+.pm-root .rp-head h3 { margin: 0; font-size: 15px; color: var(--ink); }
+.pm-root .rp-head p { margin: 6px 0 0; font-size: 12px; line-height: 1.5; }
+.pm-root .rp-total { font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
+.pm-root .rp-total b { font-size: 18px; color: var(--ink); }
+.pm-root .rp-table { min-width: 760px; }
+.pm-root .rp-table th:first-child, .pm-root .rp-table td:first-child { min-width: 240px; max-width: 280px; }
+.pm-root .rp-table td { height: 64px; }
+.pm-root .rp-table tfoot td { padding: 16px 28px 16px 0; font-size: 13px; font-weight: 700; color: var(--ink); background: var(--surface); border-top: 1px solid var(--border-soft); }
+.pm-root .rp-table tfoot td:first-child { padding-left: 28px; }
+.pm-root .rp-empty { padding: 36px 24px !important; text-align: center; font-size: 14px; color: var(--ink-faint); }
+.pm-root .rp-pct { display: flex; align-items: center; gap: 12px; min-width: 180px; }
+.pm-root .rp-pct .progress-track { flex: 1; }
+.pm-root .rp-pct .progress-track span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.pm-root .rp-pct .progress-track span.over { background: var(--danger); }
+.pm-root .rp-sec { padding-bottom: 12px; }
+
+.pm-root .rp-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px; height: 220px; padding: 20px 28px 12px; }
+.pm-root .rp-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; }
+.pm-root .rp-num { font-size: 12px; font-weight: 700; color: var(--ink); min-height: 16px; }
+.pm-root .rp-stack { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 56px; min-height: 4px; border-radius: 10px 10px 4px 4px; overflow: hidden; background: var(--surface-muted); flex: none; }
+.pm-root .rp-ok { background: var(--ink); min-height: 0; }
+.pm-root .rp-late { background: color-mix(in srgb, var(--ink) 35%, var(--surface)); }
+.pm-root .rp-lbl { font-size: 11px; color: var(--ink-faint); }
+
+@media (max-width: 900px) {
+  .pm-root .rp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-root .rp-chart { gap: 8px; padding: 16px 14px 10px; }
+}

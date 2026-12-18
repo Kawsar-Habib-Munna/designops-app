@@ -3093,3 +3093,136 @@ drop policy if exists "editors update pm_task_dependencies" on pm_task_dependenc
 create policy "editors update pm_task_dependencies" on pm_task_dependencies for update using (public.pm_can_edit_project(project_id)) with check (public.pm_can_edit_project(project_id));
 drop policy if exists "editors delete pm_task_dependencies" on pm_task_dependencies;
 create policy "editors delete pm_task_dependencies" on pm_task_dependencies for delete using (public.pm_can_edit_project(project_id));
+
+
+-- ============================================================
+-- Time tracking (Control Center beta): see sql/pm_time.sql
+-- ============================================================
+-- Time tracking (Control Center, phase 3): who worked how long on which task, day by day. Safe to run again.
+-- Everything here is new; the tasks table and its existing "logged hours" box are not changed.
+-- Read: any team member. Add: a team member, for themselves. Change or delete: the person who logged it, or an admin.
+
+create table if not exists pm_time_entries (
+  id uuid default gen_random_uuid() primary key,
+  task_id uuid not null references tasks(id) on delete cascade,
+  project_id uuid references projects(id) on delete cascade,
+  user_id uuid not null default auth.uid() references profiles(id) on delete cascade,
+  work_date date not null default current_date,
+  minutes int not null check (minutes >= 1 and minutes <= 1440),
+  note text,
+  created_at timestamptz default now()
+);
+create index if not exists idx_pm_time_user_date on pm_time_entries(user_id, work_date);
+create index if not exists idx_pm_time_task on pm_time_entries(task_id);
+create index if not exists idx_pm_time_project on pm_time_entries(project_id);
+
+-- the project always comes from the task, so an entry can never point at the wrong project
+create or replace function public.pm_time_set_project() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  new.project_id := (select project_id from tasks where id = new.task_id);
+  return new;
+end $$;
+drop trigger if exists pm_time_set_project_trg on pm_time_entries;
+create trigger pm_time_set_project_trg before insert or update of task_id, project_id on pm_time_entries for each row execute procedure public.pm_time_set_project();
+
+alter table pm_time_entries enable row level security;
+drop policy if exists "team reads pm_time_entries" on pm_time_entries;
+create policy "team reads pm_time_entries" on pm_time_entries for select using (public.is_team_member());
+drop policy if exists "members log own time" on pm_time_entries;
+create policy "members log own time" on pm_time_entries for insert with check (public.is_team_member() and user_id = auth.uid());
+drop policy if exists "owner or admin updates time" on pm_time_entries;
+create policy "owner or admin updates time" on pm_time_entries for update
+  using (user_id = auth.uid() or coalesce((select is_admin from profiles where id = auth.uid()), false))
+  with check (user_id = auth.uid() or coalesce((select is_admin from profiles where id = auth.uid()), false));
+drop policy if exists "owner or admin deletes time" on pm_time_entries;
+create policy "owner or admin deletes time" on pm_time_entries for delete
+  using (user_id = auth.uid() or coalesce((select is_admin from profiles where id = auth.uid()), false));
+
+
+-- ============================================================
+-- Risk register (Control Center beta): see sql/pm_risks.sql
+-- ============================================================
+-- Risk register (Control Center, phase 4): the things that could go wrong on a project, how likely and how bad, and who handles them.
+-- Safe to run again. Everything here is new. Read: any team member. Add, change, delete: an admin or the project's own manager.
+
+-- same helper as sql/pm_planning.sql (repeated so this file runs on its own)
+create or replace function public.pm_can_edit_project(pid uuid) returns boolean language sql stable security definer set search_path = public as $$
+  select coalesce((select is_admin from profiles where id = auth.uid()), false)
+      or exists (select 1 from projects p where p.id = pid and p.project_manager_id = auth.uid())
+$$;
+
+create table if not exists pm_risks (
+  id uuid default gen_random_uuid() primary key,
+  project_id uuid not null references projects(id) on delete cascade,
+  title text not null check (length(btrim(title)) > 0),
+  description text,
+  probability smallint not null default 3 check (probability between 1 and 5), -- 1 rare ... 5 almost certain
+  impact smallint not null default 3 check (impact between 1 and 5),           -- 1 minor ... 5 severe
+  score smallint generated always as (probability * impact) stored,
+  status text not null default 'open' check (status in ('open', 'mitigating', 'occurred', 'closed')),
+  owner_id uuid references profiles(id) on delete set null,
+  mitigation text,
+  due_date date,                                                                -- when the mitigation should be done
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+create index if not exists idx_pm_risks_project on pm_risks(project_id);
+create index if not exists idx_pm_risks_status on pm_risks(status);
+
+create or replace function public.pm_risks_touch() returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists pm_risks_touch_trg on pm_risks;
+create trigger pm_risks_touch_trg before update on pm_risks for each row execute procedure public.pm_risks_touch();
+
+alter table pm_risks enable row level security;
+drop policy if exists "team reads pm_risks" on pm_risks;
+create policy "team reads pm_risks" on pm_risks for select using (public.is_team_member());
+drop policy if exists "editors insert pm_risks" on pm_risks;
+create policy "editors insert pm_risks" on pm_risks for insert with check (public.pm_can_edit_project(project_id));
+drop policy if exists "editors update pm_risks" on pm_risks;
+create policy "editors update pm_risks" on pm_risks for update using (public.pm_can_edit_project(project_id)) with check (public.pm_can_edit_project(project_id));
+drop policy if exists "editors delete pm_risks" on pm_risks;
+create policy "editors delete pm_risks" on pm_risks for delete using (public.pm_can_edit_project(project_id));
+
+
+-- ============================================================
+-- Project templates (Control Center beta): see sql/pm_templates.sql
+-- ============================================================
+-- Project templates (Control Center, phase 5): a saved set of milestones and tasks with dates counted in days from a start day.
+-- Safe to run again. Everything here is new. Read: any team member. Add, change, delete: admins only.
+-- Applying a template to a project is done by the page, using the milestones and tasks tables as they are.
+
+create table if not exists pm_templates (
+  id uuid default gen_random_uuid() primary key,
+  name text not null check (length(btrim(name)) > 0),
+  description text,
+  structure jsonb not null default '{"milestones":[],"tasks":[]}'::jsonb
+    check (jsonb_typeof(structure) = 'object' and jsonb_typeof(structure->'milestones') = 'array' and jsonb_typeof(structure->'tasks') = 'array'),
+  created_by uuid references profiles(id) on delete set null,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now()
+);
+
+create or replace function public.pm_templates_touch() returns trigger language plpgsql as $$
+begin
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists pm_templates_touch_trg on pm_templates;
+create trigger pm_templates_touch_trg before update on pm_templates for each row execute procedure public.pm_templates_touch();
+
+alter table pm_templates enable row level security;
+drop policy if exists "team reads pm_templates" on pm_templates;
+create policy "team reads pm_templates" on pm_templates for select using (public.is_team_member());
+drop policy if exists "admins insert pm_templates" on pm_templates;
+create policy "admins insert pm_templates" on pm_templates for insert with check (coalesce((select is_admin from profiles where id = auth.uid()), false));
+drop policy if exists "admins update pm_templates" on pm_templates;
+create policy "admins update pm_templates" on pm_templates for update
+  using (coalesce((select is_admin from profiles where id = auth.uid()), false))
+  with check (coalesce((select is_admin from profiles where id = auth.uid()), false));
+drop policy if exists "admins delete pm_templates" on pm_templates;
+create policy "admins delete pm_templates" on pm_templates for delete using (coalesce((select is_admin from profiles where id = auth.uid()), false));

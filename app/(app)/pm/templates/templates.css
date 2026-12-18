@@ -1,0 +1,32 @@
+/* Project templates. Header, panels, buttons and selects come from projects.css / pm.css; this adds only what is new. */
+.pm-root .tp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .tp-done { margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--success-soft, #e7f6ec); color: var(--success, #16a34a); font-size: 13px; font-weight: 600; }
+.pm-root .tp-warn { margin: 14px 0 0; padding: 10px 14px; border-radius: 10px; background: var(--warning-soft, #fdf3e1); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.pm-root .tp-empty { padding: 48px 24px; text-align: center; font-size: 14px; color: var(--ink-faint); }
+.pm-root .tp-form { padding: 22px 24px; }
+.pm-root .tp-form h3 { margin: 0 0 16px; font-size: 15px; color: var(--ink); }
+.pm-root .tp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pm-root .tp-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-faint); }
+.pm-root .tp-grid .tp-full { grid-column: 1 / -1; }
+.pm-root .tp-grid input { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .tp-grid select { height: 38px; }
+.pm-root .tp-hint { margin: 12px 0 0; font-size: 12px; }
+.pm-root .tp-form-actions { display: flex; gap: 10px; margin-top: 20px; }
+.pm-root .tp-preview { display: flex; flex-direction: column; gap: 14px; max-height: 360px; margin-top: 18px; overflow: auto; }
+.pm-root .tp-pv-ms { padding: 12px 16px; border-radius: 12px; background: var(--surface-muted); }
+.pm-root .tp-pv-head, .pm-root .tp-pv-task { display: flex; justify-content: space-between; gap: 16px; font-size: 13px; }
+.pm-root .tp-pv-head b { color: var(--ink); }
+.pm-root .tp-pv-head span, .pm-root .tp-pv-task span:last-child { color: var(--ink-faint); white-space: nowrap; }
+.pm-root .tp-pv-task { padding: 6px 0 0 14px; color: var(--ink-soft); }
+
+.pm-root .tp-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+.pm-root .tp-card { display: flex; flex-direction: column; margin-bottom: 0; padding: 22px 24px; }
+.pm-root .tp-card h3 { margin: 0; font-size: 16px; color: var(--ink); }
+.pm-root .tp-desc { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.pm-root .tp-facts { display: flex; flex-wrap: wrap; gap: 16px; margin: 16px 0 20px; font-size: 12px; color: var(--ink-faint); }
+.pm-root .tp-facts b { font-size: 15px; color: var(--ink); }
+.pm-root .tp-card-actions { display: flex; gap: 10px; margin-top: auto; }
+
+@media (max-width: 720px) {
+  .pm-root .tp-grid { grid-template-columns: 1fr; }
+}
