@@ -23,6 +23,7 @@ const RULES: { test: RegExp; route: ShellRoute | null }[] = [
   { test: /^\/projects\/[^/]+\/sow\/?$/, route: { root: 'projdetail-root sow-admin-root', active: 'Projects' } },
   { test: /^\/projects\/[^/]+(\/(approvals|change-requests|feedback|files|updates))?\/?$/, route: { root: 'projdetail-root', active: 'Projects' } },
   { test: /^\/projects\/?$/, route: { root: 'projectslist-root', active: 'Projects' } },
+  { test: /^\/pm\/projects\/[^/]+\/?$/, route: { root: 'projectslist-root pm-root', active: 'Control Center' } },
   { test: /^\/pm\/?$/, route: { root: 'projectslist-root pm-root', active: 'Control Center' } },
   { test: /^\/reports\/?$/, route: { root: 'todos-root reports-root', active: 'Reports' } },
   { test: /^\/sows\/?$/, route: { root: 'sowslist-root', active: '' } },

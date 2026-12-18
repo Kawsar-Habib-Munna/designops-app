@@ -1,0 +1,100 @@
+/* Project plan (Gantt). Only what the chart needs; header, buttons, pills and panels come from projects.css / pm.css. */
+.pm-root .gt-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .gt-setup { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; padding: 14px 18px; border-radius: 12px; background: var(--warning-soft, #fdf3e1); color: var(--ink); font-size: 13px; line-height: 1.5; }
+.pm-root .gt-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 18px 24px 4px; }
+.pm-root .gt-spacer { flex: 1; }
+.pm-root .gt-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); cursor: pointer; }
+.pm-root .gt-warn { font-size: 13px; font-weight: 600; color: var(--danger); }
+.pm-root .gt-empty { padding: 48px 24px; text-align: center; font-size: 14px; color: var(--ink-faint); }
+
+.pm-root .gt-scroll { margin: 14px 24px 18px; overflow: auto; max-height: 70vh; touch-action: pan-x pan-y; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+.pm-root .gt-scroll:hover, .pm-root .gt-scroll:focus-within { scrollbar-color: var(--ink-faint) transparent; }
+.pm-root .gt-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+.pm-root .gt-scroll::-webkit-scrollbar-track { background: transparent; }
+.pm-root .gt-scroll::-webkit-scrollbar-thumb { background: transparent; border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+.pm-root .gt-scroll:hover::-webkit-scrollbar-thumb, .pm-root .gt-scroll:focus-within::-webkit-scrollbar-thumb { background: var(--ink-faint); background-clip: padding-box; }
+.pm-root .gt-inner { position: relative; }
+
+/* header: one soft rounded bar, like the table header */
+.pm-root .gt-head { position: sticky; top: 0; z-index: 6; display: flex; background: var(--surface); }
+.pm-root .gt-corner { position: sticky; left: 0; z-index: 7; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 24px; height: 52px; border-radius: 12px 0 0 12px; background: var(--surface-muted); font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); }
+.pm-root .gt-scale { position: relative; flex: none; height: 52px; background: var(--surface-muted); border-radius: 0 12px 12px 0; }
+.pm-root .gt-months, .pm-root .gt-days { position: absolute; left: 0; right: 0; }
+.pm-root .gt-months { top: 0; height: 26px; }
+.pm-root .gt-days { top: 26px; height: 26px; }
+.pm-root .gt-months span { position: absolute; top: 0; height: 26px; padding: 8px 10px 0; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); white-space: nowrap; overflow: hidden; }
+.pm-root .gt-days span { position: absolute; top: 0; height: 26px; line-height: 22px; text-align: center; font-size: 11px; color: var(--ink-faint); white-space: nowrap; }
+.pm-root .gt-days.wk { top: 24px; height: 28px; }
+.pm-root .gt-days.wk span { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; line-height: 1.15; }
+.pm-root .gt-days.wk span b { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
+.pm-root .gt-days.wk span em { font-style: normal; font-size: 9px; color: var(--ink-faint); }
+.pm-root .gt-days.wk span.today b { color: var(--accent); font-weight: 800; }
+.pm-root .gt-days span.today { color: var(--accent); font-weight: 800; }
+
+.pm-root .gt-body { position: relative; margin-top: 4px; }
+.pm-root .gt-grid { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.pm-root .gt-we { position: absolute; top: 0; bottom: 0; background: var(--surface-muted); opacity: 0.4; }
+.pm-root .gt-today { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--accent); opacity: 0.4; }
+.pm-root .gt-row { position: absolute; left: 0; right: 0; border-bottom: 1px solid var(--border-soft); cursor: pointer; }
+.pm-root .gt-row:last-of-type { border-bottom: none; }
+.pm-root .gt-row:hover .gt-label { background: var(--surface-muted); }
+.pm-root .gt-row.sel .gt-label { background: var(--accent-soft); }
+.pm-root .gt-row.group { cursor: default; }
+.pm-root .gt-label { position: sticky; left: 0; z-index: 4; display: flex; align-items: center; gap: 12px; height: 100%; padding: 0 24px; background: var(--surface); overflow: hidden; }
+.pm-root .gt-name { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; }
+.pm-root .gt-dur { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; white-space: nowrap; }
+.pm-root .gt-dur b { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+.pm-root .gt-dur span { font-size: 11px; color: var(--ink-faint); }
+.pm-root .gt-row.task .gt-label { padding-left: 44px; }
+.pm-root .gt-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.pm-root .gt-row.milestone .gt-title, .pm-root .gt-row.group .gt-title { font-weight: 700; }
+.pm-root .gt-sub { font-size: 12px; color: var(--ink-faint); }
+
+/* bars: light grey pills with the name inside */
+.pm-root .gt-bar { --c: var(--accent); position: absolute; top: 19px; z-index: 2; height: 26px; border-radius: 999px; background: color-mix(in srgb, var(--c) 20%, var(--surface)); overflow: hidden; user-select: none; touch-action: none; }
+.pm-root .gt-bar.can { cursor: grab; }
+.pm-root .gt-bar.dragging { cursor: grabbing; box-shadow: var(--shadow-sm); z-index: 5; }
+.pm-root .gt-bar.milestone { background: color-mix(in srgb, var(--c) 26%, var(--surface)); }
+.pm-root .gt-fill { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--c) 45%, transparent); pointer-events: none; }
+.pm-root .gt-bar.milestone .gt-fill { background: color-mix(in srgb, var(--c) 55%, transparent); }
+.pm-root .gt-bar.blocked { box-shadow: inset 0 0 0 1.5px var(--danger); }
+.pm-root .gt-bar.out { box-shadow: inset 0 0 0 1.5px var(--warning, #f5a524); }
+.pm-root .gt-text { position: relative; display: block; padding: 0 14px; line-height: 26px; font-size: 13px; font-weight: 600; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.pm-root .gt-bar.milestone .gt-text { line-height: 26px; }
+.pm-root .gt-h { position: absolute; top: 0; bottom: 0; width: 8px; cursor: ew-resize; }
+.pm-root .gt-h.l { left: 0; }
+.pm-root .gt-h.r { right: 0; }
+.pm-root .gt-bar:not(.can) .gt-h { display: none; }
+
+.pm-root .gt-links { position: absolute; top: 0; z-index: 3; pointer-events: none; overflow: visible; color: var(--ink-faint); opacity: 0.7; }
+.pm-root .gt-links path { fill: none; stroke: currentColor; stroke-width: 1.2; }
+.pm-root .gt-links path.bad { color: var(--danger); stroke-width: 1.6; opacity: 1; }
+.pm-root .gt-links marker path { fill: currentColor; stroke: none; }
+
+.pm-root .gt-detail { padding: 20px 24px; }
+.pm-root .gt-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 16px; }
+.pm-root .gt-detail-head h2 { margin: 2px 0 0; font-size: 18px; color: var(--ink); }
+.pm-root .gt-kind { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--ink-faint); }
+.pm-root .gt-fields { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-end; }
+.pm-root .gt-fields label, .pm-root .gt-fact { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-faint); }
+.pm-root .gt-fields input[type='date'], .pm-root .gt-lag input { height: 36px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .gt-fact b { font-size: 14px; color: var(--ink); line-height: 36px; }
+.pm-root .gt-deps { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--border-soft); }
+.pm-root .gt-deps h3, .pm-root .gt-tray h3 { margin: 0 0 12px; font-size: 14px; color: var(--ink); }
+.pm-root .gt-dep { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 0; }
+.pm-root .gt-dep-name { flex: 1; min-width: 160px; font-size: 13px; color: var(--ink); }
+.pm-root .gt-dep.bad .gt-dep-name em { font-style: normal; color: var(--danger); }
+.pm-root .gt-lag { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-faint); }
+.pm-root .gt-lag input { width: 64px; }
+.pm-root .gt-dep.add select { flex: 1; min-width: 200px; }
+.pm-root .gt-note { margin: 16px 0 0; font-size: 12px; color: var(--ink-faint); }
+.pm-root .gt-tray { padding: 20px 24px; }
+.pm-root .gt-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .gt-chip { display: inline-flex; align-items: center; gap: 10px; padding: 6px 12px; border: 1px dashed var(--border); border-radius: 999px; font-size: 12px; color: var(--ink); }
+.pm-root .gt-chip button { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); cursor: pointer; }
+.pm-root .gt-chip button:disabled { opacity: 0.5; cursor: default; }
+
+@media (max-width: 720px) {
+  .pm-root .gt-toolbar { padding: 14px 16px; }
+  .pm-root .gt-detail, .pm-root .gt-tray { padding: 16px; }
+}

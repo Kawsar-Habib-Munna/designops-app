@@ -293,7 +293,7 @@ export default function ControlCenterPage() {
                   return (
                     <tr key={r.id}>
                       <td>
-                        <Link href={`/projects/${r.id}`} className="pm-name">{r.name}</Link>
+                        <Link href={`/pm/projects/${r.id}`} className="pm-name">{r.name}</Link>
                         <div className="pm-meta">{r.client ?? 'No client'}</div>
                       </td>
                       <td>
