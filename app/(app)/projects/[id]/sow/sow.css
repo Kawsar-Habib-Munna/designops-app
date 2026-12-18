@@ -603,3 +603,17 @@
 .projdetail-root.sow-admin-root .sow-hero .pdh-left { width: 100%; max-width: none; }
 .projdetail-root.sow-admin-root .sow-hero .pdt,
 .projdetail-root.sow-admin-root .sow-hero .sow-toc { width: auto; max-width: none; }
+
+/* custom sections in the editor */
+.sow-admin-root .se-custom { margin-bottom: 18px; padding-bottom: 18px; border-bottom: 1px solid var(--border-soft); }
+.sow-admin-root .se-custom-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.sow-admin-root .se-custom-head .field-input { flex: 1; min-width: 0; }
+.sow-admin-root .se-custom-num { flex: none; font-size: 12px; font-weight: 700; color: var(--ink-faint); }
+.sow-admin-root .se-custom-head .deliverable-remove:disabled { opacity: 0.35; cursor: default; }
+
+/* signature style picker */
+.sow-admin-root .agsig-fonts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
+.sow-admin-root .agsig-font { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px; border: 1.5px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); cursor: pointer; text-align: left; overflow: hidden; }
+.sow-admin-root .agsig-font span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
+.sow-admin-root .agsig-font em { font-style: normal; font-size: 10px; color: var(--ink-faint); }
+.sow-admin-root .agsig-font.active { border-color: var(--accent); background: var(--accent-soft); }

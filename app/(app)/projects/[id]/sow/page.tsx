@@ -48,6 +48,9 @@ import { parseScheduleLine, percentAmount, percentValue } from '@/lib/paymentSch
 import { decodeCustomPlan, customPlanToSowTerms, type CustomInstallment } from '@/lib/customPayment';
 import { formatMoney } from '@/lib/currency';
 import { getProjectCurrency } from '@/lib/projectCurrency';
+import SignatureFonts from '@/app/components/SignatureFonts';
+import { SIGNATURE_FONTS, signatureStyle } from '@/lib/signatureFonts';
+import { MAX_CUSTOM_SECTIONS, cleanCustomSections, newSectionId, parseCustomSections, sectionNumber, type CustomSection } from '@/lib/sowCustom';
 
 const ICON_PATHS: Record<string, string> = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
@@ -141,8 +144,42 @@ type Sow = {
   agency_signer_name: string | null;
   agency_signature_method: string | null;
   agency_signature_image_url: string | null;
+  agency_signature_font?: string | null;
+  custom_sections?: unknown;
 };
 type MilestoneRow = { id: string; label: string; week: string };
+type FormSnapshot = {
+  summary: string;
+  services: ServiceRow[];
+  startDate: string;
+  deliveryDate: string;
+  milestones: MilestoneRow[];
+  projectValue: string;
+  currency: string;
+  paymentRows: PaymentRow[];
+  revisionPolicy: string;
+  terms: string;
+  customSections: CustomSection[];
+  attachMSA: boolean;
+};
+type Draft = { base: string; value: FormSnapshot; savedAt: number };
+const draftKey = (sowId: string) => `sow-draft:${sowId}`;
+function readDraft(sowId: string): Draft | null {
+  try {
+    const raw = window.localStorage.getItem(draftKey(sowId));
+    return raw ? (JSON.parse(raw) as Draft) : null;
+  } catch {
+    return null;
+  }
+}
+function writeDraft(sowId: string, d: Draft | null) {
+  try {
+    if (d) window.localStorage.setItem(draftKey(sowId), JSON.stringify(d));
+    else window.localStorage.removeItem(draftKey(sowId));
+  } catch {
+    /* storage full or blocked: the backup is a convenience, saving to the server still works */
+  }
+}
 type AgencySigMethod = 'typed' | 'drawn' | 'uploaded';
 const MAX_AGENCY_SIGNATURE_BYTES = 5 * 1024 * 1024;
 type SowAttachment = { id: string; sow_id: string; file_name: string; file_url: string; file_size: number | null; file_type: string | null; uploaded_at: string };
@@ -258,6 +295,12 @@ export default function AdminSowPage() {
   const [attachMSA, setAttachMSA] = useState(false);
   const [documentUrl, setDocumentUrl] = useState<string | null>(null);
   const [notify, setNotify] = useState(true);
+  const [customSections, setCustomSections] = useState<CustomSection[]>([]);
+  const [agencySigFont, setAgencySigFont] = useState('classic');
+  const [restored, setRestored] = useState(false); // unsaved edits were brought back from this browser
+  const [notice, setNotice] = useState<string | null>(null);
+  const baselineRef = useRef('');
+  const draftKeyRef = useRef<string | null>(null);
 
   const [saving, setSaving] = useState(false);
   const [sending, setSending] = useState(false);
@@ -291,19 +334,49 @@ export default function AdminSowPage() {
   const [docUploadProgress, setDocUploadProgress] = useState(0);
   const docFileInputRef = useRef<HTMLInputElement>(null);
 
+  // The form as one value. It is what the editor shows, what a local backup holds, and what "unsaved changes" is judged by.
+  function snapshotOf(sow: Sow): FormSnapshot {
+    return {
+      summary: sow.objectives ?? '',
+      services: parseServices(sow.scope),
+      startDate: sow.start_date ?? '',
+      deliveryDate: sow.delivery_date ?? '',
+      milestones: parseMilestones(sow.timeline),
+      projectValue: sow.project_value != null ? String(sow.project_value) : '',
+      currency: sow.currency ?? 'BDT',
+      paymentRows: parsePaymentRows(sow.payment_terms),
+      revisionPolicy: sow.revision_policy ?? DEFAULT_REVISION,
+      terms: sow.terms ?? DEFAULT_TERMS,
+      customSections: parseCustomSections(sow.custom_sections),
+      attachMSA: !!sow.document_url,
+    };
+  }
+  function applySnapshot(v: FormSnapshot) {
+    setSummary(v.summary);
+    setServices(v.services);
+    setStartDate(v.startDate);
+    setDeliveryDate(v.deliveryDate);
+    setMilestones(v.milestones);
+    setProjectValue(v.projectValue);
+    setCurrency(v.currency);
+    setPaymentRows(v.paymentRows);
+    setRevisionPolicy(v.revisionPolicy);
+    setTerms(v.terms);
+    setCustomSections(v.customSections);
+    setAttachMSA(v.attachMSA);
+  }
   function loadFormFrom(sow: Sow) {
-    setSummary(sow.objectives ?? '');
-    setServices(parseServices(sow.scope));
-    setStartDate(sow.start_date ?? '');
-    setDeliveryDate(sow.delivery_date ?? '');
-    setMilestones(parseMilestones(sow.timeline));
-    setProjectValue(sow.project_value != null ? String(sow.project_value) : '');
-    setCurrency(sow.currency ?? 'BDT');
-    setPaymentRows(parsePaymentRows(sow.payment_terms));
-    setRevisionPolicy(sow.revision_policy ?? DEFAULT_REVISION);
-    setTerms(sow.terms ?? DEFAULT_TERMS);
+    const server = snapshotOf(sow);
+    const serverJson = JSON.stringify(server);
+    // edits that were typed but never saved (the page reloaded, the tab was closed...) come back, as long as the saved
+    // version has not changed since they were typed
+    const draft = readDraft(sow.id);
+    const useDraft = !!draft && draft.base === serverJson && JSON.stringify(draft.value) !== serverJson;
+    applySnapshot(useDraft ? (draft as Draft).value : server);
+    setRestored(useDraft);
+    baselineRef.current = serverJson;
+    draftKeyRef.current = sow.status === 'draft' ? draftKey(sow.id) : null;
     setDocumentUrl(sow.document_url);
-    setAttachMSA(!!sow.document_url);
     setNotify(sow.notify_client);
   }
 
@@ -319,14 +392,15 @@ export default function AdminSowPage() {
     };
   }, [versionMenuOpen]);
 
+  const userId = user?.id ?? null;
   useEffect(() => {
-    if (!user || !projectId) return;
+    if (!userId || !projectId) return;
 
     async function run() {
       const [projectRes, sowsRes, profileRes] = await Promise.all([
         supabase.from('projects').select('id, name, description, client_id, budget, payment_structure, clients(company_name, primary_contact), project_manager:profiles!project_manager_id(full_name, role)').eq('id', projectId).maybeSingle(),
         supabase.from('sows').select('*').eq('project_id', projectId).order('version', { ascending: false }),
-        supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url').eq('id', user!.id).single(),
+        supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url').eq('id', userId as string).single(),
       ]);
 
       if (projectRes.error) setError(projectRes.error.message);
@@ -347,7 +421,16 @@ export default function AdminSowPage() {
     }
 
     run();
-  }, [user, projectId, reloadKey]);
+  }, [userId, projectId, reloadKey]);
+
+  // keep a copy of what is typed in this browser, so nothing is lost if the page reloads or the tab is closed
+  useEffect(() => {
+    const key = draftKeyRef.current;
+    if (!key || !selectedId || key !== draftKey(selectedId)) return;
+    const value: FormSnapshot = { summary, services, startDate, deliveryDate, milestones, projectValue, currency, paymentRows, revisionPolicy, terms, customSections, attachMSA };
+    const json = JSON.stringify(value);
+    writeDraft(selectedId, json === baselineRef.current ? null : { base: baselineRef.current, value, savedAt: Date.now() });
+  }, [selectedId, summary, services, startDate, deliveryDate, milestones, projectValue, currency, paymentRows, revisionPolicy, terms, customSections, attachMSA]);
 
   useEffect(() => {
     if (!selectedId) {
@@ -390,6 +473,7 @@ export default function AdminSowPage() {
         revision_policy: revisionPolicy,
         terms,
         document_url: attachMSA ? documentUrl : null,
+        custom_sections: cleanCustomSections(customSections),
         signed_at: null,
         signed_by_name: null,
         signature_method: null,
@@ -398,6 +482,7 @@ export default function AdminSowPage() {
         agency_signer_name: selected.agency_signer_name,
         agency_signature_method: selected.agency_signature_method,
         agency_signature_image_url: selected.agency_signature_image_url,
+        agency_signature_font: selected.agency_signature_font ?? null,
       }
     : null) as SowDocData;
 
@@ -418,6 +503,26 @@ export default function AdminSowPage() {
   }
   function removeMilestone(id: string) {
     setMilestones((prev) => prev.filter((m) => m.id !== id));
+  }
+
+  function addCustomSection() {
+    setCustomSections((prev) => (prev.length >= MAX_CUSTOM_SECTIONS ? prev : [...prev, { id: newSectionId(), title: '', body: '' }]));
+  }
+  function updateCustomSection(id: string, patch: Partial<CustomSection>) {
+    setCustomSections((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
+  }
+  function removeCustomSection(id: string) {
+    setCustomSections((prev) => prev.filter((c) => c.id !== id));
+  }
+  function moveCustomSection(id: string, dir: -1 | 1) {
+    setCustomSections((prev) => {
+      const i = prev.findIndex((c) => c.id === id);
+      const j = i + dir;
+      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
   }
 
   function addPaymentRow() {
@@ -507,28 +612,33 @@ export default function AdminSowPage() {
       return;
     }
     setSaving(true);
-    const { error: updateError } = await supabase
-      .from('sows')
-      .update({
-        objectives: summary,
-        scope: serializeServices(services),
-        start_date: startDate || null,
-        delivery_date: deliveryDate || null,
-        timeline: serializeTimeline(milestones),
-        project_value: projectValue ? Number(projectValue) : null,
-        currency,
-        payment_terms: serializePaymentRows(paymentRows),
-        revision_policy: revisionPolicy,
-        terms,
-        document_url: attachMSA ? documentUrl : null,
-      })
-      .eq('id', selected.id)
-      .neq('status', 'signed');
+    setNotice(null);
+    const fields = {
+      objectives: summary,
+      scope: serializeServices(services),
+      start_date: startDate || null,
+      delivery_date: deliveryDate || null,
+      timeline: serializeTimeline(milestones),
+      project_value: projectValue ? Number(projectValue) : null,
+      currency,
+      payment_terms: serializePaymentRows(paymentRows),
+      revision_policy: revisionPolicy,
+      terms,
+      document_url: attachMSA ? documentUrl : null,
+    };
+    const sections = cleanCustomSections(customSections);
+    let { error: updateError } = await supabase.from('sows').update({ ...fields, custom_sections: sections }).eq('id', selected.id).neq('status', 'signed');
+    if (updateError && /custom_sections/.test(updateError.message)) {
+      // the one-time SQL (sql/sow_custom_sections.sql) has not been run yet: save everything else
+      ({ error: updateError } = await supabase.from('sows').update(fields).eq('id', selected.id).neq('status', 'signed'));
+      if (!updateError && sections.length > 0) setNotice('Saved, but the custom sections were not stored: the database setup for them (sql/sow_custom_sections.sql) has not been run yet.');
+    }
     setSaving(false);
     if (updateError) {
       setError(updateError.message);
       return;
     }
+    writeDraft(selected.id, null);
     setReloadKey((k) => k + 1);
   }
 
@@ -829,6 +939,10 @@ export default function AdminSowPage() {
         agency_signature_image_url: signatureImageUrl,
       })
       .eq('id', selected.id);
+    if (!updateError && agencySigMethod === 'typed' && agencySigFont !== 'classic') {
+      // remembered separately so signing still works if the one-time SQL has not been run yet (the signature then shows in the classic style)
+      await supabase.from('sows').update({ agency_signature_font: agencySigFont }).eq('id', selected.id);
+    }
 
     setAgencySigning(false);
     if (updateError) {
@@ -869,6 +983,13 @@ export default function AdminSowPage() {
                 </div>
 
                 {error && <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 13 }}>{error}</div>}
+                {notice && <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--warning-soft, #fdf3e1)', color: 'var(--ink)', fontSize: 13 }}>{notice}</div>}
+                {restored && mode === 'editor' && (
+                  <div style={{ marginBottom: 16, padding: '12px 16px', borderRadius: 'var(--radius-md)', background: 'var(--accent-soft)', color: 'var(--ink)', fontSize: 13, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                    <span>Your unsaved changes were brought back. Press <b>Save Draft</b> to keep them.</span>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => { if (selected && window.confirm('Throw away the unsaved changes and go back to the last saved version?')) { writeDraft(selected.id, null); loadFormFrom(selected); } }}>Discard them</button>
+                  </div>
+                )}
 
                 {/* ---- OVERVIEW (no SOW yet) ---- */}
                 {mode === 'overview' && (
@@ -931,7 +1052,8 @@ export default function AdminSowPage() {
                           <a href="#se-timeline"><span>2</span>Timeline</a>
                           <a href="#se-payment"><span>3</span>Payment</a>
                           <a href="#se-terms"><span>4</span>Terms</a>
-                          <a href="#se-files"><span>5</span>Attachments</a>
+                          <a href="#se-custom"><span>5</span>Custom sections</a>
+                          <a href="#se-files"><span>6</span>Attachments</a>
                         </nav>
 
                         <section className="se-card" id="se-scope">
@@ -1110,9 +1232,36 @@ export default function AdminSowPage() {
                           )}
                         </section>
 
-                        <section className="se-card" id="se-files">
+                        <section className="se-card" id="se-custom">
                           <div className="se-card-head">
                             <span className="se-step-num">5</span>
+                            <div>
+                              <h2 className="se-card-title">Custom sections</h2>
+                              <p className="se-card-hint">Add your own sections, for example Assumptions or Out of scope. They appear after the terms (from section 05) and are shown to the client. A section needs a title and some text.</p>
+                            </div>
+                          </div>
+                          {customSections.map((c, i) => (
+                            <div className="se-custom" key={c.id}>
+                              <div className="se-custom-head">
+                                <span className="se-custom-num">{sectionNumber(5 + i)}</span>
+                                <input className="field-input" value={c.title} onChange={(e) => updateCustomSection(c.id, { title: e.target.value })} placeholder="Section title" maxLength={80} />
+                                <button type="button" className="deliverable-remove" onClick={() => moveCustomSection(c.id, -1)} disabled={i === 0} aria-label="Move up">↑</button>
+                                <button type="button" className="deliverable-remove" onClick={() => moveCustomSection(c.id, 1)} disabled={i === customSections.length - 1} aria-label="Move down">↓</button>
+                                <button type="button" className="deliverable-remove" onClick={() => removeCustomSection(c.id)} aria-label="Remove section">
+                                  <Icon name="close" size={12} />
+                                </button>
+                              </div>
+                              <RichTextField value={c.body} onChange={(v) => updateCustomSection(c.id, { body: v })} textareaClassName="field-textarea" placeholder="What this section says" showHint={false} />
+                            </div>
+                          ))}
+                          <button type="button" className="btn btn-ghost btn-sm" onClick={addCustomSection} disabled={customSections.length >= MAX_CUSTOM_SECTIONS}>
+                            <Icon name="plus" size={12} /> Add a section
+                          </button>
+                        </section>
+
+                        <section className="se-card" id="se-files">
+                          <div className="se-card-head">
+                            <span className="se-step-num">6</span>
                             <div>
                               <h2 className="se-card-title">Documents &amp; Attachments</h2>
                               <p className="se-card-hint">Reference files or contracts attached to this version — visible to the client once sent.</p>
@@ -1292,6 +1441,7 @@ export default function AdminSowPage() {
                         <a href="#sec-timeline" className="sow-toc-tab"><Icon name="calendar" size={13} /> Timeline</a>
                         <a href="#sec-payment" className="sow-toc-tab"><Icon name="dollar" size={13} /> Payment</a>
                         <a href="#sec-terms" className="sow-toc-tab"><Icon name="check" size={13} /> Terms</a>
+                        {parseCustomSections(selected.custom_sections).map((c, i) => <a key={c.id} href={`#sec-custom-${i + 1}`} className="sow-toc-tab"><Icon name="file" size={13} /> {c.title}</a>)}
                         <a href="#sec-signatures" className="sow-toc-tab"><Icon name="edit" size={13} /> Signatures</a>
                       </nav>
                       </div>
@@ -1523,7 +1673,16 @@ export default function AdminSowPage() {
 
             {agencySigMethod === 'typed' && (
               <div className="agsig-interface">
-                <div className="agsig-typed-preview">{agencyFullName.trim() || 'Your Signature'}</div>
+                <SignatureFonts />
+                <div className="agsig-typed-preview" style={signatureStyle(agencySigFont)}>{agencyFullName.trim() || 'Your Signature'}</div>
+                <div className="agsig-fonts" role="radiogroup" aria-label="Signature style">
+                  {SIGNATURE_FONTS.map((ft) => (
+                    <button type="button" key={ft.key} role="radio" aria-checked={agencySigFont === ft.key} className={`agsig-font${agencySigFont === ft.key ? ' active' : ''}`} onClick={() => setAgencySigFont(ft.key)} title={ft.label}>
+                      <span style={{ ...signatureStyle(ft.key), fontSize: Math.min(ft.size, 26) }}>{agencyFullName.trim() || 'Your name'}</span>
+                      <em>{ft.label}</em>
+                    </button>
+                  ))}
+                </div>
                 <div className="agsig-caption">Typed Signature — a visual representation only.</div>
               </div>
             )}

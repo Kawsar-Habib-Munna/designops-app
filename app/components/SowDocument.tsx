@@ -7,6 +7,9 @@
 import { driveThumbnailUrl } from '@/lib/driveUpload';
 import { formatDateLong } from '@/lib/format';
 import SowRichText from './SowRichText';
+import SignatureFonts from './SignatureFonts';
+import { signatureStyle } from '@/lib/signatureFonts';
+import { parseCustomSections, sectionNumber } from '@/lib/sowCustom';
 import { CURRENCY_SYMBOL } from '@/lib/currency';
 import { parseScheduleLine, scheduleAmountText } from '@/lib/paymentSchedule';
 import './sow-document.css';
@@ -34,6 +37,8 @@ export type SowDocData = {
   agency_signer_name: string | null;
   agency_signature_method: string | null;
   agency_signature_image_url: string | null;
+  agency_signature_font?: string | null; // handwriting style of a typed agency signature (null = classic)
+  custom_sections?: unknown; // extra titled sections after the terms (lib/sowCustom.ts)
 };
 
 export type SowDocAttachment = { id: string; file_name: string; file_url: string; file_size: number | null };
@@ -117,11 +122,13 @@ export default function SowDocument({
   const milestoneRows = parseMilestoneRows(sow.timeline);
   const paymentRows = parsePaymentRows(sow.payment_terms);
   const isSigned = sow.status === 'signed';
+  const customSections = parseCustomSections(sow.custom_sections);
   const sym = CURRENCY_SYMBOL[sow.currency ?? 'BDT'] ?? sow.currency ?? '';
   const ref = sow.sow_number ?? `v${sow.version}`;
 
   return (
     <div className={`sow-document theme-${theme}`}>
+      <SignatureFonts />
       <div className="sd-card">
         <div className="sd-letterhead-row">
           <div className="sd-letterhead-left">
@@ -321,9 +328,21 @@ export default function SowDocument({
           )}
         </div>
 
+        {customSections.map((c, i) => (
+          <div className="sd-section" id={`sec-custom-${i + 1}`} key={c.id}>
+            <div className="sd-section-head">
+              <span className="sd-section-num">{sectionNumber(5 + i)}</span>
+              <span className="sd-section-title">{c.title}</span>
+            </div>
+            <div className="sd-p">
+              <SowRichText text={c.body} />
+            </div>
+          </div>
+        ))}
+
         <div className="sd-section" id="sec-signatures">
           <div className="sd-section-head">
-            <span className="sd-section-num">05</span>
+            <span className="sd-section-num">{sectionNumber(5 + customSections.length)}</span>
             <span className="sd-section-title">Agreement &amp; Signatures</span>
           </div>
           <div className="sd-sig-grid">
@@ -358,7 +377,7 @@ export default function SowDocument({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img className="sd-sig-image" src={driveThumbnailUrl(sow.agency_signature_image_url)} alt={`${sow.agency_signer_name} signature`} />
                   ) : (
-                    <div className="sd-sig-typed">{sow.agency_signer_name}</div>
+                    <div className="sd-sig-typed" style={signatureStyle(sow.agency_signature_font)}>{sow.agency_signer_name}</div>
                   )}
                   <div className="sd-sig-caption">{sow.agency_signature_method === 'drawn' ? 'Drawn Signature' : sow.agency_signature_method === 'uploaded' ? 'Uploaded Signature' : 'Typed Signature'}</div>
                   <div className="sd-sig-meta">Signed on {formatDateLong(sow.agency_signed_at)}</div>
