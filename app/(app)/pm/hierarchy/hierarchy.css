@@ -1,0 +1,84 @@
+/* Project hierarchy tree. Header, panel, tabs, buttons, progress track come from projects.css / pm.css; this adds only the tree. */
+.pm-root .hy-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .hy-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 24px; }
+.pm-root .hy-search { flex: 1; min-width: 200px; height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .hy-empty { padding: 48px 24px; text-align: center; font-size: 14px; color: var(--ink-faint); }
+.pm-root .hy-tree { padding: 4px 32px 20px; overflow-x: auto; }
+
+.pm-root .hy-row { position: relative; display: flex; align-items: center; gap: 16px; min-width: 1220px; min-height: 64px; padding-right: 20px;  border-bottom: 1px solid var(--border-soft); }
+.pm-root .hy-row.branch { cursor: pointer; }
+.pm-root .hy-row:hover { background: color-mix(in srgb, var(--surface-muted) 60%, transparent); }
+.pm-root .hy-row.k-project { min-height: 72px; }
+.pm-root .hy-row.addrow:hover { background: none; }
+.pm-root .hy-name { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; }
+.pm-root .hy-guide { flex: none; align-self: stretch; width: 26px; margin-left: 2px; border-left: 1px solid var(--border-soft); }
+.pm-root .hy-chev { flex: none; display: flex; width: 16px; color: var(--ink-faint); transition: transform .15s ease; }
+.pm-root .hy-chev.on { transform: rotate(90deg); }
+.pm-root .hy-chev.none { visibility: hidden; }
+.pm-root .hy-arrow { flex: none; display: flex; color: var(--ink-faint); }
+.pm-root .hy-ico { flex: none; display: flex; }
+.pm-root .hy-ico.project, .pm-root .hy-ico.phase { color: var(--accent); }
+.pm-root .hy-ico.milestone { color: var(--warning, #d98a0b); }
+.pm-root .hy-ico.task { color: var(--ink-soft); }
+.pm-root .hy-ico.subtask { color: var(--ink-faint); }
+.pm-root .hy-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink); }
+.pm-root .hy-row.k-project .hy-title { font-size: 15px; font-weight: 600; }
+.pm-root .hy-row.k-phase .hy-title { font-weight: 600; }
+.pm-root .hy-row.k-milestone .hy-title { font-weight: 600; font-size: 13.5px; }
+.pm-root .hy-row.k-task .hy-title { font-weight: 400; }
+.pm-root .hy-row.k-subtask .hy-title { font-size: 13px; color: var(--ink-soft); }
+.pm-root .hy-row.virtual .hy-title { color: var(--ink-faint); font-style: italic; font-weight: 500; }
+.pm-root .hy-title.done { color: var(--ink-faint); text-decoration: line-through; }
+.pm-root .hy-sub { font-size: 12px; color: var(--ink-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-root .hy-tag { flex: none; font-size: 11px; font-weight: 600; }
+.pm-root .hy-tag.bad { color: var(--danger); }
+
+.pm-root .hy-tools { position: absolute; right: calc(var(--hy-meta) + 24px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 12px; padding: 6px 0 6px 28px; background: linear-gradient(to right, transparent, var(--surface-muted) 28px); opacity: 0; transition: opacity .12s ease; }
+.pm-root .hy-row:hover .hy-tools, .pm-root .hy-row:focus-within .hy-tools { opacity: 1; }
+.pm-root .hy-link { border: 0; background: none; padding: 0; font: inherit; font-size: 12px; font-weight: 700; color: var(--accent); cursor: pointer; }
+.pm-root .hy-link.bad { color: var(--danger); }
+.pm-root .hy-link:disabled { opacity: .5; cursor: default; }
+.pm-root .hy-select { height: 28px; max-width: 150px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 12px; }
+.pm-root .hy-edit { display: inline-flex; align-items: center; gap: 8px; }
+.pm-root .hy-edit input { height: 34px; width: 240px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .hy-edit .btn { padding: 6px 12px; }
+
+/* the columns on the right: the same widths on every row so they line up */
+.pm-root .hy-tree { --hy-count: 84px; --hy-prog: 200px; --hy-date: 210px; --hy-who: 160px; --hy-gap: 40px; --hy-extra: 40px; --hy-meta: calc(var(--hy-count) + var(--hy-prog) + var(--hy-date) + var(--hy-who) + var(--hy-gap) * 3 + var(--hy-extra)); }
+.pm-root .hy-meta, .pm-root .hy-h-meta { flex: none; display: flex; align-items: center; gap: var(--hy-gap); width: var(--hy-meta); }
+.pm-root .c-count { flex: none; width: var(--hy-count); }
+.pm-root .c-prog { flex: none; width: var(--hy-prog); margin-right: var(--hy-extra); }
+.pm-root .c-date { flex: none; width: var(--hy-date); display: flex; flex-direction: column; gap: 6px; }
+.pm-root .c-who { flex: none; width: var(--hy-who); min-width: 0; }
+.pm-root .hy-head { display: flex; align-items: center; gap: 16px; min-width: 1220px; height: 44px; margin-bottom: 0; padding-right: 20px; border-bottom: 1px solid var(--border-soft); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); }
+.pm-root .hy-h-name { flex: 1; padding-left: 2px; }
+.pm-root .hy-num { font-size: 12.5px; color: var(--ink-faint); }
+.pm-root .hy-prog { display: flex; align-items: center; gap: 16px; }
+.pm-root .hy-track { flex: 1; height: 4px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+.pm-root .hy-track span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.pm-root .hy-track span.full { background: var(--success, #16a34a); }
+.pm-root .hy-track span.late { background: var(--danger); }
+.pm-root .hy-track span.zero { background: transparent; }
+.pm-root .hy-prog b { width: 36px; text-align: right; font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+.pm-root .hy-date { font-size: 12.5px; color: var(--ink-faint); white-space: nowrap; }
+.pm-root .hy-hint { font-size: 11px; font-weight: 600; color: var(--ink-faint); }
+.pm-root .hy-hint.bad { color: var(--danger); }
+.pm-root .hy-hint.warn { color: var(--warning, #d98a0b); }
+.pm-root .hy-hint.ok { color: var(--success, #16a34a); }
+.pm-root .hy-who { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 12.5px; color: var(--ink-soft); }
+
+@media (max-width: 720px) {
+  .pm-root .hy-toolbar { padding: 14px 16px; }
+  .pm-root .hy-tree { padding: 4px 12px 12px; }
+  .pm-root .hy-tools { opacity: 1; }
+}
+
+/* a row line under every row; the add-phase row and the last row of the tree go without */
+.pm-root .hy-row.addrow, .pm-root .hy-tree > div:last-child .hy-row:last-child { border-bottom: none; }
+
+/* inside a project the lines are dotted; a project row keeps the solid one */
+.pm-root .hy-row { border-bottom-style: dotted; }
+.pm-root .hy-row.k-project { border-bottom-style: solid; }
+
+/* a title with a second line (the project and its client) */
+.pm-root .hy-stack { min-width: 0; display: flex; flex-direction: column; gap: 3px; }

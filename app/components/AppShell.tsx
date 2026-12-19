@@ -4,7 +4,7 @@
 // between pages; only the content area (children) changes. The wrapper element keeps the same DOM node and just swaps
 // the page's scoped CSS root class (lib/appShellRoutes.ts), so each page keeps its own styling. Theme, profile and the
 // unread badge live here too, so they no longer reset or refetch on every navigation.
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
@@ -35,6 +35,7 @@ const ICON_PATHS: Record<string, string> = {
   menu: '<path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   message: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
   layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
 };
 type IconName = keyof typeof ICON_PATHS;
@@ -58,6 +59,20 @@ const NAV_ITEMS: { icon: IconName; label: string; href: string; adminOnly?: bool
   { icon: 'sparkles', label: 'AI Prompts', href: '/prompts' },
   { icon: 'bar', label: 'Reports', href: '/reports' },
 ];
+// "Project management" (admins only, beta): one sidebar entry that opens to its pages
+const PM_GROUP: { icon: IconName; label: string; pages: { icon: IconName; label: string; href: string }[] } = {
+  icon: 'layers',
+  label: 'Management',
+  pages: [
+    { icon: 'bar', label: 'Overview', href: '/pm' },
+    { icon: 'check', label: 'Flow', href: '/pm/flow' },
+    { icon: 'layers', label: 'Tree', href: '/pm/hierarchy' },
+    { icon: 'users', label: 'Workload', href: '/pm/workload' },
+    { icon: 'bell', label: 'Risks', href: '/pm/risks' },
+    { icon: 'file', label: 'Templates', href: '/pm/templates' },
+    { icon: 'bar', label: 'Insights', href: '/pm/reports' },
+  ],
+};
 const NAV_ITEMS_BOTTOM: { icon: IconName; label: string; href: string }[] = [
   { icon: 'bell', label: 'Notifications', href: '/notifications' },
   { icon: 'settings', label: 'Settings', href: '#' },
@@ -83,6 +98,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   const mobileNavOpen = navOpenPath === pathname;
   const setMobileNavOpen = useCallback((open: boolean) => setNavOpenPath(open ? pathname : null), [pathname]);
   const [profile, setProfile] = useState<ShellProfile | null>(null);
+  const [pmOpen, setPmOpen] = useState<boolean | null>(null); // null = follow the page: open on a management page, closed elsewhere
   const [leftEl, setLeftEl] = useState<HTMLElement | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLElement | null>(null);
   const [leftOverride, setLeftOverride] = useState(false);
@@ -140,13 +156,50 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 <div className="nav-label">Workspace</div>
                 {NAV_ITEMS.filter((item) => !item.adminOnly || (profile as { is_admin?: boolean } | null)?.is_admin).map((item) => {
                   const active = item.label === route.active;
+                  const isAdmin = !!(profile as { is_admin?: boolean } | null)?.is_admin;
+                  const pmActive = PM_GROUP.pages.some((p) => p.label === route.active);
+                  const pmShown = pmOpen ?? pmActive;
                   return (
-                    <Link key={item.label} href={item.href} className={`nav-item${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
-                      <span className="n-icon">
-                        <Icon name={item.icon} size={17} />
-                      </span>
-                      <span className="n-text">{item.label}</span>
-                    </Link>
+                    <Fragment key={item.label}>
+                      <Link href={item.href} className={`nav-item${active ? ' active' : ''}`} aria-current={active ? 'page' : undefined}>
+                        <span className="n-icon">
+                          <Icon name={item.icon} size={17} />
+                        </span>
+                        <span className="n-text">{item.label}</span>
+                      </Link>
+                      {item.label === 'Projects' && isAdmin && (
+                        <>
+                          <div
+                            role="button"
+                            tabIndex={0}
+                            className="nav-item"
+                            aria-expanded={pmShown}
+                            onClick={(e) => { e.stopPropagation(); setPmOpen(!pmShown); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPmOpen(!pmShown); } }}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <span className="n-icon">
+                              <Icon name={PM_GROUP.icon} size={17} />
+                            </span>
+                            <span className="n-text">{PM_GROUP.label}</span>
+                            <span style={{ marginLeft: 'auto', display: 'flex', transform: pmShown ? 'rotate(180deg)' : 'none', transition: 'transform .15s ease' }}>
+                              <Icon name="chevron" size={14} />
+                            </span>
+                          </div>
+                          {pmShown && PM_GROUP.pages.map((p) => {
+                            const on = p.label === route.active;
+                            return (
+                              <Link key={p.label} href={p.href} className={`nav-item${on ? ' active' : ''}`} aria-current={on ? 'page' : undefined} style={{ paddingLeft: 38 }}>
+                                <span className="n-icon">
+                                  <Icon name={p.icon} size={15} />
+                                </span>
+                                <span className="n-text">{p.label}</span>
+                              </Link>
+                            );
+                          })}
+                        </>
+                      )}
+                    </Fragment>
                   );
                 })}
                 <div className="nav-divider"></div>

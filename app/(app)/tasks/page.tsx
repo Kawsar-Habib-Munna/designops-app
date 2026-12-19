@@ -37,6 +37,23 @@ const manrope = Manrope({ subsets: ['latin'], weight: ['400', '500', '600', '700
 const hindSiliguri = Hind_Siliguri({ subsets: ['bengali'], weight: ['400', '500', '600', '700'], display: 'swap' });
 const SHEET_FONT = `${manrope.style.fontFamily}, ${hindSiliguri.style.fontFamily}, sans-serif`;
 
+// a sheet drawn on the page, as a picture (white background, so it never follows the dark theme)
+const CAPTURE_SCALE = 3;
+async function captureNode(node: HTMLElement): Promise<HTMLCanvasElement> {
+  const { default: html2canvas } = await import('html2canvas');
+  await document.fonts.ready;
+  await Promise.all([document.fonts.load(`500 14px ${hindSiliguri.style.fontFamily}`, 'অআকখ'), document.fonts.load(`700 14px ${hindSiliguri.style.fontFamily}`, 'অআকখ')]).catch(() => undefined);
+  return html2canvas(node, { scale: CAPTURE_SCALE, backgroundColor: '#ffffff', useCORS: true });
+}
+function saveBlob(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 const ICON_PATHS: Record<string, string> = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
   folder: '<path d="M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7z"/>',
@@ -72,6 +89,7 @@ const ICON_PATHS: Record<string, string> = {
   figma: '<path d="M9 2h6a4 4 0 0 1 0 8H9z"/><path d="M9 10h6a4 4 0 0 1 0 8 4 4 0 0 1-8 0v-4a4 4 0 0 1 4-4z"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   alert: '<path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
   'check-circle': '<circle cx="12" cy="12" r="9"/><path d="M9 12l2 2 4-4"/>',
   list: '<path d="M8 6h13"/><path d="M8 12h13"/><path d="M8 18h13"/><path d="M3 6h.01"/><path d="M3 12h.01"/><path d="M3 18h.01"/>',
@@ -260,6 +278,13 @@ function TasksPageInner() {
   const [sharePreparing, setSharePreparing] = useState(false);
   const shareFilesRef = useRef<{ pdf: File } | null>(null);
   const teamExportRef = useRef<HTMLDivElement>(null);
+  // the Weekly Plan preview: the week as a sheet, shared as a PDF and a picture
+  const [planPreviewOpen, setPlanPreviewOpen] = useState(false);
+  const [planPreparing, setPlanPreparing] = useState(false);
+  const [planBusy, setPlanBusy] = useState<'pdf' | 'image' | 'share' | null>(null);
+  const [planNote, setPlanNote] = useState<string | null>(null);
+  const planExportRef = useRef<HTMLDivElement>(null);
+  const planFilesRef = useRef<{ pdf: File; image: File } | null>(null);
 
   const [expandData, setExpandData] = useState<Record<string, ExpandData>>({});
   const [newComment, setNewComment] = useState<Record<string, string>>({});
@@ -586,12 +611,15 @@ function TasksPageInner() {
   async function generateTeamTasksPdfBlob(): Promise<{ blob: Blob; filename: string }> {
     const node = teamExportRef.current;
     if (!node) throw new Error('Export content not ready');
-    const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')]);
-    await document.fonts.ready;
-    await Promise.all([document.fonts.load(`500 14px ${hindSiliguri.style.fontFamily}`, 'অআকখ'), document.fonts.load(`700 14px ${hindSiliguri.style.fontFamily}`, 'অআকখ')]).catch(() => undefined);
-    const SCALE = 3;
-    const canvas = await html2canvas(node, { scale: SCALE, backgroundColor: '#ffffff', useCORS: true });
-    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    return pdfFromNode(node, `team-tasks-${todayISO()}.pdf`);
+  }
+
+  // an A4 PDF of a sheet whose children are its blocks (header, cards, days): a block is never cut across two pages
+  async function pdfFromNode(node: HTMLElement, filename: string, rendered?: HTMLCanvasElement, landscape = false): Promise<{ blob: Blob; filename: string }> {
+    const { default: jsPDF } = await import('jspdf');
+    const SCALE = CAPTURE_SCALE;
+    const canvas = rendered ?? (await captureNode(node));
+    const pdf = new jsPDF({ orientation: landscape ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
     const marginMM = 12;
@@ -642,7 +670,7 @@ function TasksPageInner() {
       const heightMM = ((y1 - y0) / cssW) * pageWidth;
       pdf.addImage(slice.toDataURL('image/png'), 'PNG', 0, marginMM, pageWidth, heightMM);
     });
-    return { blob: pdf.output('blob'), filename: `team-tasks-${todayISO()}.pdf` };
+    return { blob: pdf.output('blob'), filename };
   }
 
   // the PDF, built once when the preview opens so that pressing Share can hand it over at once
@@ -732,6 +760,71 @@ function TasksPageInner() {
       }
     } finally {
       setSharingPdf(false);
+    }
+  }
+
+  // the PDF and the picture of the plan sheet, built once when the preview opens so that Share can hand them over at once
+  async function buildPlanFiles(): Promise<{ pdf: File; image: File }> {
+    const node = planExportRef.current;
+    if (!node) throw new Error('Plan sheet not ready');
+    const canvas = await captureNode(node);
+    const base = `weekly-plan-${isoDate(weekDays[0])}`;
+    const pdfPart = await pdfFromNode(node, `${base}.pdf`, canvas, true);
+    const png = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('image failed'))), 'image/png'));
+    const files = { pdf: new File([pdfPart.blob], pdfPart.filename, { type: 'application/pdf' }), image: new File([png], `${base}.png`, { type: 'image/png' }) };
+    planFilesRef.current = files;
+    return files;
+  }
+  function openPlanPreview() {
+    setPlanPreviewOpen(true);
+    setPlanNote(null);
+    planFilesRef.current = null;
+    setPlanPreparing(true);
+    // wait a moment so the sheet is on screen, then build the files in the background
+    window.setTimeout(() => {
+      buildPlanFiles()
+        .catch((err) => console.error(err))
+        .finally(() => setPlanPreparing(false));
+    }, 150);
+  }
+  async function handlePlanFile(kind: 'pdf' | 'image') {
+    if (planBusy) return;
+    setPlanBusy(kind);
+    setPlanNote(null);
+    try {
+      const files = planFilesRef.current ?? (await buildPlanFiles());
+      const file = kind === 'pdf' ? files.pdf : files.image;
+      saveBlob(file, file.name);
+    } catch (err) {
+      console.error(err);
+      setPlanNote('ফাইল তৈরি করা যায়নি। আবার চেষ্টা করুন।');
+    } finally {
+      setPlanBusy(null);
+    }
+  }
+  async function handlePlanShare() {
+    if (planBusy) return;
+    setPlanBusy('share');
+    setPlanNote(null);
+    try {
+      const files = planFilesRef.current ?? (await buildPlanFiles());
+      const list = [files.pdf, files.image];
+      const text = `Weekly plan, ${formatWeekRange(weekDays[0], weekDays[6])}`;
+      if (typeof navigator !== 'undefined' && navigator.canShare && navigator.share && navigator.canShare({ files: list })) {
+        await navigator.share({ files: list, title: 'Weekly Plan', text });
+      } else {
+        // this browser cannot hand files to other apps: save both so they can be attached by hand
+        saveBlob(files.pdf, files.pdf.name);
+        saveBlob(files.image, files.image.name);
+        setPlanNote('এই ব্রাউজার থেকে সরাসরি শেয়ার হয় না — PDF আর ছবি ডাউনলোড হয়েছে, চ্যাটে অ্যাটাচ করে পাঠান।');
+      }
+    } catch (err) {
+      if ((err as Error)?.name !== 'AbortError') {
+        console.error(err);
+        setPlanNote('শেয়ার করা যায়নি। আবার চেষ্টা করুন।');
+      }
+    } finally {
+      setPlanBusy(null);
     }
   }
 
@@ -1277,6 +1370,82 @@ function TasksPageInner() {
   if (sessionLoading) return null;
   if (!user) return <SignInScreen />;
 
+  // the weekly plan sheet, drawn once like the team tasks sheet: the hidden copy is captured, the preview window shows the same thing live.
+  // Its children are the blocks a PDF page may end between (header, one block per day), each with 22px below it.
+  const planSheetContent = (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 22, paddingBottom: 12, borderBottom: '1px solid #E8E8EC' }}>
+        <div>
+          <div style={{ fontSize: 14, fontWeight: 700 }}>FLOW 53</div>
+          <div style={{ fontSize: 20, fontWeight: 800, marginTop: 6 }}>Weekly Plan</div>
+        </div>
+        <div style={{ fontSize: 13, color: '#6E6E7A', textAlign: 'right' }}>{formatWeekRange(weekDays[0], weekDays[6])}</div>
+      </div>
+      <table style={{ width: '100%', tableLayout: 'fixed', borderCollapse: 'collapse', border: '1px solid #E8E8EC' }}>
+        <thead>
+          <tr>
+            {weekDays.map((d, i) => {
+              const dateISO = isoDate(d);
+              const n = planItems.filter((p) => p.plan_date === dateISO).length;
+              return (
+                <th key={dateISO} style={{ padding: '14px 12px', textAlign: 'left', verticalAlign: 'middle', border: '1px solid #E8E8EC', background: dateISO === today ? '#F1EFFF' : '#FAFAFB', fontWeight: 400 }}>
+                  <div style={{ display: 'table', width: '100%' }}>
+                    <div style={{ display: 'table-cell', verticalAlign: 'middle' }}>
+                      <span style={{ fontSize: 10.5, fontWeight: 700, color: '#6E6E7A', letterSpacing: '0.04em' }}>{DAY_LABELS[i]}</span>{' '}
+                      <span style={{ fontSize: 16, fontWeight: 800, color: '#14141A' }}>{d.getDate()}</span>
+                    </div>
+                    <div style={{ display: 'table-cell', verticalAlign: 'middle', textAlign: 'right', fontSize: 10.5, color: '#A3A3AE', whiteSpace: 'nowrap' }}>{n} {n === 1 ? 'plan' : 'plans'}</div>
+                  </div>
+                </th>
+              );
+            })}
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            {weekDays.map((d) => {
+              const dateISO = isoDate(d);
+              const dayPlans = planItems.filter((p) => p.plan_date === dateISO);
+              return (
+                <td key={dateISO} style={{ padding: 10, verticalAlign: 'top', border: '1px solid #E8E8EC', background: dateISO === today ? '#F8F7FF' : '#ffffff', minHeight: 160 }}>
+                  {dayPlans.length === 0 ? (
+                    <div style={{ padding: '28px 0', textAlign: 'center', fontSize: 11.5, color: '#A3A3AE' }}>No plans</div>
+                  ) : (
+                    dayPlans.map((p, idx) => {
+                      const checklist = planChecklistByPlan.get(p.id) ?? [];
+                      const doneCount = checklist.filter((c) => c.is_done).length;
+                      return (
+                        <div key={p.id} style={{ marginBottom: 8, padding: '10px 10px', border: '1px solid #E8E8EC', borderRadius: 10, background: '#ffffff' }}>
+                          <div style={{ display: 'table', width: '100%' }}>
+                            <div style={{ display: 'table-cell', width: 26, verticalAlign: 'top', fontSize: 12, lineHeight: 1.35 }}>
+                              <span style={{ display: 'inline-block', width: 20, lineHeight: 1.35, textAlign: 'left', color: '#6E6E7A', fontSize: 12, fontWeight: 500 }}>{idx + 1}.</span>
+                            </div>
+                            <div style={{ display: 'table-cell', verticalAlign: 'top', fontSize: 12, fontWeight: 500, lineHeight: 1.35, wordBreak: 'break-word' }}>{p.title}</div>
+                          </div>
+                          {p.details && <div style={{ fontSize: 10.5, color: '#3A3A44', marginTop: 6, lineHeight: 1.45, wordBreak: 'break-word' }}><RichText text={p.details} /></div>}
+                          {checklist.length > 0 && (
+                            <div style={{ marginTop: 8, paddingTop: 6, borderTop: '1px dashed #E8E8EC' }}>
+                              <div style={{ fontSize: 10, color: '#6E6E7A', marginBottom: 3 }}>{doneCount}/{checklist.length} done</div>
+                              {checklist.map((item) => (
+                                <div key={item.id} style={{ fontSize: 10.5, padding: '2px 0', color: item.is_done ? '#A3A3AE' : '#14141A', textDecoration: item.is_done ? 'line-through' : 'none', wordBreak: 'break-word' }}>
+                                  {item.is_done ? '☑' : '☐'} {item.label}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </td>
+              );
+            })}
+          </tr>
+        </tbody>
+      </table>
+    </>
+  );
+
   // the team tasks sheet, drawn once: the hidden copy is captured as the picture / PDF, and the preview window shows the same thing live
   const exportDocContent = (
     <>
@@ -1789,6 +1958,41 @@ function TasksPageInner() {
               </div>
             )}
 
+            {mainTab === 'weekly-plan' && planPreviewOpen && (
+              <>
+                {/* hidden light copy that is captured as the picture / PDF (never follows the dark theme) */}
+                <div ref={planExportRef} style={{ position: 'fixed', top: 0, left: -99999, width: 1100, background: '#ffffff', padding: 32, fontFamily: SHEET_FONT, color: '#14141A' }}>
+                  {planSheetContent}
+                </div>
+                <div className="sp-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) setPlanPreviewOpen(false); }}>
+                  <div className="sp-box" style={{ maxWidth: 1240 }} role="dialog" aria-modal="true" aria-label="Weekly plan preview">
+                    <div className="sp-head">
+                      <div className="sp-head-text">
+                        <div className="sp-title">Weekly plan preview</div>
+                        <div className="sp-sub">Share it as a PDF or a picture</div>
+                      </div>
+                      <button type="button" className="sp-close" onClick={() => setPlanPreviewOpen(false)} aria-label="Close"><Icon name="close" size={16} /></button>
+                    </div>
+                    <div className="sp-body">
+                      <div className="sp-sheet" style={{ fontFamily: SHEET_FONT, width: 1100, maxWidth: 'none', margin: '0 auto' }}>{planSheetContent}</div>
+                    </div>
+                    {planNote && <div className="sp-note">{planNote}</div>}
+                    <div className="sp-foot">
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handlePlanFile('pdf')} disabled={!!planBusy}>
+                        <Icon name="export" size={13} /> {planBusy === 'pdf' ? 'Saving…' : 'Download PDF'}
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => void handlePlanFile('image')} disabled={!!planBusy}>
+                        <Icon name="image" size={13} /> {planBusy === 'image' ? 'Saving…' : 'Download image'}
+                      </button>
+                      <button type="button" className="btn btn-accent btn-sm" onClick={() => void handlePlanShare()} disabled={!!planBusy || planPreparing}>
+                        <Icon name="whatsapp" size={13} color="#fff" /> {planPreparing ? 'Preparing…' : planBusy === 'share' ? 'Sharing…' : 'Share'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
+
             {mainTab === 'weekly-plan' && (
               <div>
                 <div className="page-header-row" style={{ marginBottom: 18 }}>
@@ -1797,6 +2001,9 @@ function TasksPageInner() {
                     <p className="page-sub">টিমের শেয়ার্ড ফোকাস আর এই সপ্তাহের অ্যাক্টিভিটি।</p>
                   </div>
                   <div className="header-actions">
+                    <button className="btn btn-ghost" onClick={openPlanPreview}>
+                      <Icon name="eye" /> Preview
+                    </button>
                     <button className="btn btn-accent" onClick={() => openAddPlanModal(weekStartISO)}>
                       <Icon name="plus" /> Add plan item
                     </button>
@@ -1838,7 +2045,7 @@ function TasksPageInner() {
                               const doneCount = checklist.filter((c) => c.is_done).length;
                               return (
                                 <div className="plan-item" key={p.id}>
-                                  <span className="plan-item-badge tabular">{idx + 1}</span>
+                                  <span className="plan-item-badge tabular">{idx + 1}.</span>
                                   <div className="plan-item-body">
                                     <span className="plan-item-title">{p.title}</span>
                                     {p.details && <span className="plan-item-details"><RichText text={p.details} /></span>}

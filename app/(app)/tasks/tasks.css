@@ -347,9 +347,9 @@
 
 /* ---- weekly plan items ---- */
 .tasklist-root .plan-item{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:var(--radius-sm);background:var(--surface-muted);border:1px solid var(--border-soft);color:var(--ink);}
-.tasklist-root .plan-item-badge{width:18px;height:18px;flex-shrink:0;border-radius:6px;background:var(--accent);color:#fff;font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center;}
+.tasklist-root .plan-item-badge{width:18px;flex-shrink:0;background:none;color:var(--ink-soft);font-size:12px;font-weight:500;line-height:1.4;text-align:left;}
 .tasklist-root .plan-item-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
-.tasklist-root .plan-item-title{font-size:12px;font-weight:700;color:var(--ink);line-height:1.4;overflow-wrap:anywhere;word-break:break-word;}
+.tasklist-root .plan-item-title{font-size:12px;font-weight:500;color:var(--ink);line-height:1.4;overflow-wrap:anywhere;word-break:break-word;}
 .tasklist-root .plan-item-details{font-size:11px;color:var(--ink-faint);line-height:1.5;overflow-wrap:anywhere;word-break:break-word;}
 .tasklist-root .plan-item-checklist-count{font-size:10px;color:var(--accent);font-weight:700;margin-top:2px;}
 .tasklist-root .plan-item-checklist{display:flex;flex-direction:column;gap:1px;margin-top:3px;}
@@ -680,6 +680,8 @@
 /* the live sheet inside the preview window: a white page, the same width as the shared picture */
 .tasklist-root .sp-sheet{width:600px;max-width:100%;margin:0 auto;padding:32px;background:#fff;color:#14141A;border:1px solid var(--border);border-radius:12px;box-shadow:0 8px 24px rgba(16,16,20,.08);box-sizing:border-box;}
 @media (max-width:660px){ .tasklist-root .sp-sheet{padding:18px;} }
+.tasklist-root .sp-note{padding:10px 22px;border-top:1px solid var(--border-soft);font-size:12px;line-height:1.5;color:var(--ink-soft);background:var(--surface-muted);}
+.tasklist-root .sp-foot{flex-wrap:wrap;}
 
 /* ---- Import tasks from AI ---- */
 .tasklist-root .imp-overlay{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(10,10,14,.55);}

@@ -1,0 +1,99 @@
+/* Projects Control Center. The page wears the Projects page's own styles (it is mounted as `projectslist-root pm-root`, see
+   lib/appShellRoutes.ts), so colours, light/dark, header, stat cards, toolbar, tabs, pills and buttons all come from there.
+   This file only adds what the Control Center needs on top. */
+
+.pm-root .pm-beta { display: inline-block; margin-left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 11px; font-weight: 700; letter-spacing: 0; vertical-align: middle; }
+.pm-root .pm-error { margin-bottom: 16px; padding: 12px 16px; border-radius: 12px; background: var(--danger-soft); color: var(--danger); font-size: 13px; }
+.pm-root .tabular { font-variant-numeric: tabular-nums; }
+.pm-root .bad { color: var(--danger); font-weight: 700; }
+.pm-root .warn { color: var(--warning); font-weight: 700; }
+
+/* six stat cards (the Projects page has five) */
+.pm-root .pj-stat.tone-red { --tone: var(--danger); }
+.pm-root .pj-stats.pm-stats { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+@media (max-width: 1280px) { .pm-root .pj-stats.pm-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .pm-root .pj-stats.pm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* the toolbar: every control the same height as the search box, and the sort stays on the right */
+.pm-root .pj-toolbar .filter-select { height: 44px; margin-left: 0; padding: 0 12px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.pm-root .pj-toolbar .filter-select:hover, .pm-root .pj-toolbar .filter-select:focus { border-color: var(--accent); outline: none; }
+.pm-root .pj-toolbar .pj-tabs button em { margin-left: 6px; font-style: normal; font-size: 11px; opacity: .7; }
+.pm-root .pj-toolbar .pj-tabs button.active em { opacity: .85; }
+.pm-root .pj-search-clear { display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border: none; border-radius: 50%; background: var(--surface-muted); color: var(--ink-faint); cursor: pointer; }
+
+/* a "critical" pill in the same family as the project status pills */
+.pm-root .status-pill { margin-top: 0; padding: 3px 10px; }
+.pm-root .status-pill.s-danger { background: var(--danger-soft); color: var(--danger); }
+.pm-root .progress-track { margin-bottom: 0; }
+.pm-root .progress-fill.green { background: var(--positive); }
+.pm-root .progress-fill.amber { background: var(--warning); }
+.pm-root .progress-fill.red { background: var(--danger); }
+.pm-root .progress-fill.none { background: var(--ink-faint); }
+
+/* the table, in a card like the project cards: wide and simple, the Project column stays put while the rest scroll */
+.pm-root .pm-panel { margin-bottom: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow-sm); overflow: hidden; }
+.pm-root .pm-scroll { overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 6px; scrollbar-width: thin; scrollbar-color: transparent transparent; }
+/* the table sits inside the card with space at the left and right (and a little above) */
+.pm-root .pm-panel .pm-scroll { margin: 14px 24px 0; }
+.pm-root .pm-table thead th:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+.pm-root .pm-table thead th:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.pm-root .pm-table thead th { border-bottom: none; }
+.pm-root .pm-scroll:hover, .pm-root .pm-scroll:focus-within { scrollbar-color: var(--ink-faint) transparent; }
+.pm-root .pm-scroll::-webkit-scrollbar { height: 8px; }
+.pm-root .pm-scroll::-webkit-scrollbar-track { background: transparent; }
+.pm-root .pm-scroll::-webkit-scrollbar-thumb { background: transparent; border: 2px solid transparent; background-clip: padding-box; border-radius: 999px; }
+.pm-root .pm-scroll:hover::-webkit-scrollbar-thumb, .pm-root .pm-scroll:focus-within::-webkit-scrollbar-thumb { background: var(--ink-faint); background-clip: padding-box; }
+.pm-root .pm-scroll::-webkit-scrollbar-thumb:hover { background: var(--accent); }
+.pm-root .pm-table { width: 100%; min-width: 2500px; border-collapse: separate; border-spacing: 0; }
+.pm-root .pm-table th { height: 52px; padding: 0 28px 0 0; text-align: left; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--ink-faint); background: var(--surface-muted); border-bottom: 1px solid var(--border); white-space: nowrap; }
+.pm-root .pm-table td { height: 76px; padding: 0 28px 0 0; border-bottom: 1px solid var(--border-soft); font-size: 13px; color: var(--ink); vertical-align: middle; white-space: nowrap; background: var(--surface); }
+.pm-root .pm-table tbody tr:last-child td { border-bottom: none; }
+.pm-root .pm-table tbody tr:hover td { background: var(--surface-muted); }
+.pm-root .pm-table .pm-num { text-align: right; }
+
+/* the first column stays while the others move */
+.pm-root .pm-table th:first-child, .pm-root .pm-table td:first-child { position: sticky; left: 0; z-index: 2; min-width: 280px; max-width: 280px; padding: 0 28px 0 28px; overflow: hidden; text-overflow: ellipsis; }
+.pm-root .pm-table thead th:first-child { z-index: 3; }
+.pm-root .pm-table th:last-child, .pm-root .pm-table td:last-child { padding-right: 28px; }
+
+.pm-root .pm-name { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
+.pm-root .pm-name:hover { color: var(--accent); }
+.pm-root .pm-meta { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--ink-faint); }
+.pm-root .pm-muted { color: var(--ink-faint); }
+.pm-root .pm-ms { font-weight: 600; }
+.pm-root .pm-sch { font-weight: 700; }
+.pm-root .pm-sch.bad { color: var(--danger); }
+.pm-root .pm-sch.warn { color: var(--warning); }
+.pm-root .pm-person { display: flex; align-items: center; gap: 10px; }
+.pm-root .pm-prog { display: flex; align-items: center; gap: 12px; width: 170px; }
+.pm-root .pm-prog .progress-track { flex: 1; }
+.pm-root .pm-prog b { width: 38px; text-align: right; font-size: 12px; font-weight: 700; }
+
+/* the one-line health note */
+.pm-root .pm-dot { display: inline-block; flex: none; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--ink-faint); }
+.pm-root .pm-dot.red { background: var(--danger); }
+.pm-root .pm-dot.amber { background: var(--warning); }
+.pm-root .pm-note { display: inline-flex; align-items: center; max-width: 360px; color: var(--ink-soft); }
+.pm-root .pm-note-text { overflow: hidden; text-overflow: ellipsis; }
+.pm-root .pm-note em { flex: none; margin-left: 8px; padding: 1px 7px; border-radius: 999px; background: var(--surface-muted); border: 1px solid var(--border); font-style: normal; font-size: 11px; font-weight: 700; color: var(--ink-soft); }
+
+/* empty, footer, locked */
+.pm-root .pm-table tr.pm-empty-row td { height: auto; padding: 0; border-bottom: none; position: static; box-shadow: none; max-width: none; white-space: normal; }
+.pm-root .pm-table tbody tr.pm-empty-row:hover td { background: var(--surface); }
+.pm-root .pm-empty { position: sticky; left: 0; display: flex; flex-direction: column; align-items: center; gap: 10px; width: min(100%, 100vw); padding: 44px 20px; color: var(--ink-faint); font-size: 13px; }
+.pm-root .pm-empty b { color: var(--ink); font-size: 14px; }
+.pm-root .pm-empty-ico, .pm-root .pm-lock-ico { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); }
+.pm-root .pm-foot { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 16px 24px; border-top: 1px solid var(--border-soft); font-size: 12px; line-height: 1.6; color: var(--ink-faint); }
+.pm-root .pm-foot svg { flex: none; }
+.pm-root .pm-foot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pm-root .pm-foot b { color: var(--ink-soft); }
+.pm-root .pm-lock { display: flex; flex-direction: column; align-items: center; gap: 4px; max-width: 460px; margin: 60px auto; padding: 36px 28px; text-align: center; }
+.pm-root .pm-lock .page-sub { margin-bottom: 0; }
+.pm-root .pm-lock-ico { width: 52px; height: 52px; margin-bottom: 8px; }
+
+/* phone: the same table, still scrolling sideways, with a narrower fixed first column */
+@media (max-width: 700px) {
+  .pm-root .pm-panel .pm-scroll { margin: 10px 12px 0; }
+  .pm-root .pm-table th:first-child, .pm-root .pm-table td:first-child { min-width: 190px; max-width: 190px; padding: 0 18px 0 20px; }
+  .pm-root .pm-table td { height: 68px; }
+}

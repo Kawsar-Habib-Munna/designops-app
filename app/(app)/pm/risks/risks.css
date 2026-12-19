@@ -1,0 +1,59 @@
+/* Risk register. Header, cards, tabs, pills, buttons and panels come from projects.css / pm.css; this adds only what is new. */
+.pm-root .rk-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .rk-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pm-root .bad { color: var(--danger); font-weight: 700; }
+.pm-root .rk-high { background: color-mix(in srgb, var(--warning, #f5a524) 22%, var(--surface)); }
+
+.pm-root .rk-top { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.pm-root .rk-matrix { padding: 20px 22px; }
+.pm-root .rk-matrix h3, .pm-root .rk-form h3 { margin: 0 0 16px; font-size: 15px; color: var(--ink); }
+.pm-root .rk-heat { display: flex; flex-direction: column; gap: 4px; }
+.pm-root .rk-heat-row { display: grid; grid-template-columns: 16px repeat(5, 1fr); gap: 4px; align-items: center; }
+.pm-root .rk-axis { text-align: center; font-size: 11px; color: var(--ink-faint); }
+.pm-root .rk-cell { display: flex; align-items: center; justify-content: center; height: 40px; border-radius: 8px; font-size: 13px; font-weight: 800; color: var(--ink); }
+.pm-root .rk-cell.low { background: color-mix(in srgb, var(--success, #16a34a) 16%, var(--surface)); }
+.pm-root .rk-cell.medium { background: color-mix(in srgb, var(--warning, #f5a524) 16%, var(--surface)); }
+.pm-root .rk-cell.high { background: color-mix(in srgb, var(--warning, #f5a524) 38%, var(--surface)); }
+.pm-root .rk-cell.critical { background: color-mix(in srgb, var(--danger) 34%, var(--surface)); }
+.pm-root .rk-heat-label { margin-top: 8px; text-align: center; font-size: 11px; color: var(--ink-faint); }
+
+.pm-root .rk-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 24px; }
+.pm-root .rk-search { flex: 1; min-width: 160px; height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .rk-empty { padding: 40px 24px; text-align: center; font-size: 14px; color: var(--ink-faint); }
+.pm-root .rk-items { padding: 0 24px 4px; }
+.pm-root .rk-item { display: flex; align-items: flex-start; gap: 16px; padding: 16px 0; border-top: 1px solid var(--border-soft); }
+.pm-root .rk-item.closed { opacity: 0.6; }
+.pm-root .rk-badge { flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; font-size: 14px; font-weight: 800; color: var(--ink); }
+.pm-root .rk-badge.low { background: color-mix(in srgb, var(--success, #16a34a) 16%, var(--surface)); }
+.pm-root .rk-badge.medium { background: color-mix(in srgb, var(--warning, #f5a524) 16%, var(--surface)); }
+.pm-root .rk-badge.high { background: color-mix(in srgb, var(--warning, #f5a524) 38%, var(--surface)); }
+.pm-root .rk-badge.critical { background: color-mix(in srgb, var(--danger) 34%, var(--surface)); }
+.pm-root .rk-main { flex: 1; min-width: 0; }
+.pm-root .rk-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: var(--ink); }
+.pm-root .rk-note { margin: 8px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+.pm-root .rk-row-actions { flex: none; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.pm-root .rk-row-actions .btn { padding: 6px 12px; }
+
+.pm-root .rk-form { padding: 22px 24px; }
+.pm-root .rk-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.pm-root .rk-grid label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-faint); }
+.pm-root .rk-grid .rk-wide { grid-column: span 1; }
+.pm-root .rk-grid .rk-full { grid-column: 1 / -1; }
+.pm-root .rk-grid input, .pm-root .rk-grid textarea { padding: 9px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .rk-grid input { height: 38px; padding-top: 0; padding-bottom: 0; }
+.pm-root .rk-grid textarea { resize: vertical; }
+.pm-root .rk-grid select { height: 38px; }
+.pm-root .rk-score { display: flex; align-items: center; gap: 10px; align-self: end; height: 38px; font-size: 13px; color: var(--ink-faint); }
+.pm-root .rk-score b { font-size: 16px; color: var(--ink); }
+.pm-root .rk-form-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+@media (max-width: 1100px) {
+  .pm-root .rk-top { grid-template-columns: 1fr; }
+  .pm-root .rk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .pm-root .rk-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-root .rk-grid { grid-template-columns: 1fr; }
+  .pm-root .rk-item { flex-wrap: wrap; }
+  .pm-root .rk-row-actions { justify-content: flex-start; width: 100%; }
+}

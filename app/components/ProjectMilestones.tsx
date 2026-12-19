@@ -7,7 +7,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { todayISO } from '@/lib/format';
+import Link from 'next/link';
 import { MILESTONE_SQL } from '@/lib/milestoneSql';
+import { setMilestonePhase } from '@/lib/pm/hierarchyData';
 import { addDays, clampDay, dayBreakdown, dayCount, fetchMilestones, fetchWork, milestonePct, rangeText, shortDay, type Milestone, type WorkItem } from '@/lib/milestones';
 import './project-milestones.css';
 
@@ -19,7 +21,8 @@ type Props = {
   onChanged: () => void; // a task or to-do was changed here
 };
 
-type Form = { id: string | null; title: string; start: string; end: string };
+type Form = { id: string | null; title: string; start: string; end: string; phase: string };
+type Phase = { id: string; title: string; position: number };
 
 export default function ProjectMilestones({ projectId, version, onData, onAddTask, onChanged }: Props) {
   const [milestones, setMilestones] = useState<Milestone[]>([]);
@@ -31,6 +34,9 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  // phases (set up under Management > Flow): optional, nothing shows when the phase tables are not there
+  const [phases, setPhases] = useState<Phase[]>([]);
+  const [phaseOf, setPhaseOf] = useState<Map<string, string>>(new Map());
   const [isAdmin, setIsAdmin] = useState(false); // only an admin can finish a whole milestone at once
   const onDataRef = useRef(onData);
   useEffect(() => {
@@ -62,6 +68,27 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
     };
   }, [projectId, version, apply]);
 
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const ph = await supabase.from('pm_phases').select('id, title, position').eq('project_id', projectId).order('position');
+      if (cancelled) return;
+      if (ph.error) {
+        setPhases([]);
+        setPhaseOf(new Map());
+        return;
+      }
+      const ids = milestones.map((m) => m.id);
+      const lk = ids.length > 0 ? await supabase.from('pm_milestone_phase').select('milestone_id, phase_id').in('milestone_id', ids) : { data: [], error: null };
+      if (cancelled) return;
+      setPhases((ph.data as Phase[]) ?? []);
+      setPhaseOf(new Map(lk.error ? [] : ((lk.data as { milestone_id: string; phase_id: string }[]) ?? []).map((l) => [l.milestone_id, l.phase_id] as const)));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, milestones]);
+
   const today = todayISO();
   const run = async (job: () => PromiseLike<{ error: { message: string } | null }>) => {
     setError(null);
@@ -75,7 +102,7 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
     setError(null);
     const last = milestones.reduce<string | null>((n, m) => (m.due_date && (!n || m.due_date > n) ? m.due_date : n), null);
     const start = last && last >= today ? addDays(last, 1) : today;
-    setForm({ id: null, title: '', start, end: addDays(start, 4) });
+    setForm({ id: null, title: '', start, end: addDays(start, 4), phase: '' });
   }
 
   async function save(e: FormEvent) {
@@ -87,9 +114,17 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
     setError(null);
     const fields = { title: form.title.trim(), start_date: form.start, due_date: form.end };
     const position = milestones.length;
-    const { error: err } = form.id
-      ? await supabase.from('milestones').update(fields).eq('id', form.id)
-      : await supabase.from('milestones').insert({ ...fields, project_id: projectId, progress: 0, position });
+    let id = form.id;
+    let err: { message: string } | null;
+    if (form.id) {
+      err = (await supabase.from('milestones').update(fields).eq('id', form.id)).error;
+    } else {
+      const ins = await supabase.from('milestones').insert({ ...fields, project_id: projectId, progress: 0, position }).select('id').single();
+      err = ins.error;
+      id = (ins.data as { id: string } | null)?.id ?? null;
+    }
+    // the phase, when this project has phases and the person can set them
+    if (!err && id && isAdmin && phases.length > 0 && (form.phase || phaseOf.has(id))) err = (await setMilestonePhase(id, form.phase || null)).error ? { message: 'The milestone was saved, but its phase was not.' } : null;
     setBusy(false);
     if (err) return setError(err.message);
     setForm(null);
@@ -157,6 +192,15 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
     });
   }
 
+  // with phases the list is grouped by phase (in the order set under Management > Flow); without, it is one list
+  const groups: { key: string; title: string | null; list: Milestone[] }[] =
+    phases.length > 0
+      ? [
+          ...phases.map((p) => ({ key: p.id, title: p.title, list: milestones.filter((m) => phaseOf.get(m.id) === p.id) })),
+          { key: 'none', title: 'Not in a phase', list: milestones.filter((m) => !phases.some((p) => p.id === phaseOf.get(m.id))) },
+        ].filter((g) => g.key !== 'none' || g.list.length > 0)
+      : [{ key: 'all', title: null, list: milestones }];
+  const order = new Map(groups.flatMap((g) => g.list).map((m, i) => [m.id, i] as const));
   const doneCount = milestones.filter((m) => !!m.completed_at).length;
   const free = work.filter((w) => !w.milestone_id);
 
@@ -167,7 +211,10 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
           <div className="pdm-title">Milestones <span className="pdm-count tabular">{milestones.length}</span></div>
           <div className="pdm-sub">{milestones.length === 0 ? 'Break the project into dated stages' : `${doneCount} of ${milestones.length} done · progress follows the tasks and to-dos under each one`}</div>
         </div>
-        {ready && <button type="button" className="btn btn-ghost btn-sm" onClick={openAdd}>+ Add milestone</button>}
+        <div className="pdm-head-actions">
+          {isAdmin && <Link href={`/pm/flow?project=${projectId}`} className="btn btn-ghost btn-sm">Phases &amp; flow</Link>}
+          {ready && <button type="button" className="btn btn-ghost btn-sm" onClick={openAdd}>+ Add milestone</button>}
+        </div>
       </div>
 
       {!ready && !loading && (
@@ -186,8 +233,14 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
           <span>Add one with a start and end date, then put tasks and to-dos under it.</span>
         </div>
       ) : (
+        <div className="pms-groups">
+        {groups.map((g) => (
+        <div className="pms-group" key={g.key}>
+        {g.title && <div className="pms-phase"><b>{g.title}</b><span className="tabular">{g.list.length} {g.list.length === 1 ? 'milestone' : 'milestones'}</span></div>}
+        {g.list.length === 0 ? <p className="pms-phase-empty">No milestones in this phase yet.</p> : (
         <ol className="pms-list">
-          {milestones.map((m, i) => {
+          {g.list.map((m) => {
+            const i = order.get(m.id) ?? 0;
             const items = work.filter((w) => w.milestone_id === m.id);
             const days = dayBreakdown(m, work);
             const pct = milestonePct(m);
@@ -257,7 +310,7 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
                       </select>
                       {isAdmin && !isDone && <button type="button" className="btn btn-sm pms-complete" onClick={() => void completeMilestone(m)}>✓ Mark milestone complete</button>}
                       <span className="pms-spacer" />
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setError(null); setForm({ id: m.id, title: m.title, start: m.start_date ?? m.due_date ?? today, end: m.due_date ?? today }); }}>Edit dates</button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setError(null); setForm({ id: m.id, title: m.title, start: m.start_date ?? m.due_date ?? today, end: m.due_date ?? today, phase: phaseOf.get(m.id) ?? '' }); }}>Edit</button>
                       <button type="button" className="btn btn-ghost btn-sm pms-danger" onClick={() => void remove(m)}>Delete</button>
                     </div>
                   </div>
@@ -266,6 +319,10 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
             );
           })}
         </ol>
+        )}
+        </div>
+        ))}
+        </div>
       )}
 
       {form && (
@@ -275,6 +332,15 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
             <form onSubmit={save}>
               <label className="field-label">Title</label>
               <input className="field-input" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Wireframes" autoFocus required />
+              {isAdmin && phases.length > 0 && (
+                <>
+                  <label className="field-label">Phase</label>
+                  <select className="field-input" value={form.phase} onChange={(e) => setForm({ ...form, phase: e.target.value })}>
+                    <option value="">No phase</option>
+                    {phases.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+                  </select>
+                </>
+              )}
               <label className="field-label">Start date</label>
               <input className="field-input" type="date" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} required />
               <label className="field-label">End date</label>

@@ -1,0 +1,43 @@
+/* Workload and time. Header, cards, tabs, table, pills and buttons come from projects.css / pm.css; this adds only what is new. */
+.pm-root .wl-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .wl-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pm-root .wl-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.pm-root .wl-week { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.pm-root .wl-week .btn { padding: 6px 12px; }
+
+.pm-root .wl-table { min-width: 1280px; }
+.pm-root .wl-table th:first-child, .pm-root .wl-table td:first-child { min-width: 240px; max-width: 240px; }
+.pm-root .wl-table .bad { color: var(--danger); font-weight: 700; }
+.pm-root .wl-day { min-width: 58px; }
+.pm-root .wl-table th.wl-day { line-height: 1.2; }
+.pm-root .wl-table th.wl-day em { display: block; font-style: normal; font-weight: 500; letter-spacing: 0; color: var(--ink-faint); }
+.pm-root .wl-day.today { background: var(--accent-soft); }
+.pm-root .wl-table tbody tr:hover td.wl-day.today { background: var(--accent-soft); }
+.pm-root .wl-load { display: flex; align-items: center; gap: 12px; min-width: 260px; }
+.pm-root .wl-load .progress-track { flex: 1; min-width: 90px; }
+.pm-root .wl-fill { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.pm-root .wl-fill.busy { background: var(--warning, #f5a524); }
+.pm-root .wl-fill.over { background: var(--danger); }
+.pm-root .wl-fill.free { background: var(--ink-faint); }
+.pm-root .wl-empty { padding: 40px 24px; text-align: center; font-size: 14px; color: var(--ink-faint); }
+
+.pm-root .wl-setup { margin-bottom: 16px; }
+.pm-root .wl-form { padding: 20px 24px; }
+.pm-root .wl-form h3, .pm-root .wl-list-head h3 { margin: 0; font-size: 15px; color: var(--ink); }
+.pm-root .wl-fields { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; margin-top: 16px; }
+.pm-root .wl-fields label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--ink-faint); }
+.pm-root .wl-fields label.wl-wide { flex: 1; min-width: 220px; }
+.pm-root .wl-fields input { height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
+.pm-root .wl-fields input[type='number'] { width: 84px; }
+.pm-root .wl-fields select { height: 38px; }
+.pm-root .wl-list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 24px; }
+.pm-root .wl-entries { padding: 0 24px 8px; }
+.pm-root .wl-entry { display: flex; align-items: center; gap: 18px; padding: 14px 0; border-top: 1px solid var(--border-soft); }
+.pm-root .wl-date { flex: none; width: 76px; font-size: 13px; color: var(--ink-soft); }
+.pm-root .wl-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.pm-root .wl-what b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--ink); }
+.pm-root .wl-time { flex: none; font-size: 13px; font-weight: 700; color: var(--ink); }
+
+@media (max-width: 900px) {
+  .pm-root .wl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

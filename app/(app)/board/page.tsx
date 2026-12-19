@@ -22,6 +22,7 @@ import { useSession } from '@/lib/useSession';
 import { formatBnDateLong, relativeTimeBn, todayISO } from '@/lib/format';
 import { STATUS_META, PRIORITY_META, STAGE_LABEL, type TaskStatus, type TaskPriority } from '@/lib/taskMeta';
 import SignInScreen from '@/app/components/SignInScreen';
+import { BOARD_COLUMNS_SQL } from '@/lib/boardColumnsSql';
 import Avatar from '@/app/components/Avatar';
 import { TopbarLeft, TopbarActions } from '@/app/components/appShellContext';
 
@@ -69,7 +70,9 @@ function Icon({ name, size = 15, color = 'currentColor' }: { name: IconName; siz
 
 
 
-const COLUMNS: { key: string; label: string; dot: string }[] = [
+type ColumnDef = { key: string; label: string; dot: string };
+// the built-in nine; used until sql/board_columns.sql is run, and as the "reset" choice
+const DEFAULT_COLUMNS: ColumnDef[] = [
   { key: 'backlog', label: 'Backlog', dot: '#A3A3AE' },
   { key: 'ready', label: 'Ready', dot: '#4FC3F7' },
   { key: 'wireframing', label: 'Wireframing', dot: '#5B4FE8' },
@@ -80,6 +83,8 @@ const COLUMNS: { key: string; label: string; dot: string }[] = [
   { key: 'handoff', label: 'Ready for Handoff', dot: '#3CCB7F' },
   { key: 'completed', label: 'Completed', dot: '#17A34A' },
 ];
+// the first and the last column are kept: new tasks start in "backlog", and "completed" marks a task done
+const LOCKED = new Set(['backlog', 'completed']);
 
 const PROJECT_DOT_COLORS = ['#5B4FE8', '#2DD4BF', '#F5A524', '#FF5A36', '#9B8CFF', '#4FC3F7', '#F06292', '#6EE7B7'];
 function projectColor(id: string | null) {
@@ -96,7 +101,7 @@ function dueClass(dueDate: string | null, status: TaskStatus, today: string): ''
   return '';
 }
 
-type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null };
+type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null; is_admin?: boolean | null };
 type ProjectOption = { id: string; name: string };
 type AssigneeOption = { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null };
 
@@ -192,7 +197,20 @@ export default function BoardPage() {
   const [search, setSearch] = useState('');
   const [priorityFilter, setPriorityFilter] = useState<Set<TaskPriority>>(new Set());
   const [assigneeFilter, setAssigneeFilter] = useState('');
-  const [projectFilter, setProjectFilter] = useState('');
+  // the project switcher remembers the last project you worked on (the page renders nothing until the session is known, so no server mismatch)
+  const [projectFilter, setProjectFilter] = useState(() => (typeof window === 'undefined' ? '' : window.localStorage.getItem('board-project') ?? ''));
+
+  function chooseProject(id: string) {
+    setProjectFilter(id);
+    if (id) window.localStorage.setItem('board-project', id);
+    else window.localStorage.removeItem('board-project');
+  }
+
+  const [columns, setColumns] = useState<ColumnDef[]>(DEFAULT_COLUMNS);
+  const [colsReady, setColsReady] = useState(true); // false until sql/board_columns.sql has been run
+  const [colEdit, setColEdit] = useState<ColumnDef[] | null>(null);
+  const [colSaving, setColSaving] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dragOverCol, setDragOverCol] = useState<string | null>(null);
@@ -226,15 +244,24 @@ export default function BoardPage() {
     if (!user) return;
 
     async function run() {
-      const [result, profileRes] = await Promise.all([
+      const [result, colsRes, profileRes] = await Promise.all([
         fetchBoardData(),
-        supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url').eq('id', user!.id).single(),
+        supabase.from('board_columns').select('key, label, color, position').order('position'),
+        supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url, is_admin').eq('id', user!.id).single(),
       ]);
       setError(result.errorMessage);
       setTasks(result.tasks);
       setProjectOptions(result.projectOptions);
       setAssigneeOptions(result.assigneeOptions);
       if (profileRes.data) setProfile(profileRes.data as ProfileRow);
+      if (colsRes.error) setColsReady(false);
+      else if (colsRes.data && colsRes.data.length > 0) {
+        const list = (colsRes.data as { key: string; label: string; color: string }[]).map((c) => ({ key: c.key, label: c.label, dot: c.color }));
+        // the two kept columns always exist, even if a row went missing
+        const start = list.find((c) => c.key === 'backlog') ?? DEFAULT_COLUMNS[0];
+        const end = list.find((c) => c.key === 'completed') ?? DEFAULT_COLUMNS[DEFAULT_COLUMNS.length - 1];
+        setColumns([start, ...list.filter((c) => !LOCKED.has(c.key)), end]);
+      }
       setLoading(false);
     }
 
@@ -457,6 +484,44 @@ export default function BoardPage() {
   }
 
   const today = todayISO();
+  const isAdmin = !!profile?.is_admin;
+
+  const moveCol = (i: number, dir: -1 | 1) =>
+    setColEdit((list) => {
+      if (!list) return list;
+      const j = i + dir;
+      if (j < 1 || j > list.length - 2 || i < 1 || i > list.length - 2) return list; // the first and last stay put
+      const next = list.slice();
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  async function saveColumns() {
+    if (!colEdit) return;
+    const cleaned = colEdit.map((c) => ({ ...c, label: c.label.trim() }));
+    if (cleaned.some((c) => !c.label)) return setError('প্রতিটি কলামের একটা নাম দিন।');
+    setColSaving(true);
+    setError(null);
+    const removed = columns.filter((c) => !cleaned.some((n) => n.key === c.key));
+    if (removed.length > 0) {
+      const keys = removed.map((r) => r.key);
+      const moved = await supabase.from('tasks').update({ workflow_stage: 'backlog' }).in('workflow_stage', keys);
+      if (moved.error) {
+        setColSaving(false);
+        return setError(moved.error.message);
+      }
+      const del = await supabase.from('board_columns').delete().in('key', keys);
+      if (del.error) {
+        setColSaving(false);
+        return setError(del.error.message);
+      }
+      setTasks((prev) => prev.map((t) => (keys.includes(t.workflow_stage) ? { ...t, workflow_stage: 'backlog' } : t)));
+    }
+    const up = await supabase.from('board_columns').upsert(cleaned.map((c, i) => ({ key: c.key, label: c.label, color: c.dot, position: i + 1 })));
+    setColSaving(false);
+    if (up.error) return setError(up.error.message);
+    setColumns(cleaned);
+    setColEdit(null);
+  }
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -469,23 +534,48 @@ export default function BoardPage() {
     });
   }, [tasks, search, priorityFilter, assigneeFilter, projectFilter]);
 
+  // every project's own numbers, from all tasks (not the filtered ones), so the switcher stays stable
+  const projectStats = useMemo(() => {
+    const m = new Map<string, { total: number; open: number; done: number; late: number; blocked: number }>();
+    for (const t of tasks) {
+      if (!t.project_id) continue;
+      const c = m.get(t.project_id) ?? { total: 0, open: 0, done: 0, late: 0, blocked: 0 };
+      c.total += 1;
+      if (t.status === 'done') c.done += 1;
+      else {
+        c.open += 1;
+        if (t.due_date && t.due_date < today) c.late += 1;
+        if (t.is_blocked) c.blocked += 1;
+      }
+      m.set(t.project_id, c);
+    }
+    return m;
+  }, [tasks, today]);
+  const switcher = useMemo(
+    () => [...projectOptions].sort((a, b) => (projectStats.get(b.id)?.open ?? 0) - (projectStats.get(a.id)?.open ?? 0) || a.name.localeCompare(b.name)),
+    [projectOptions, projectStats],
+  );
+  const picked = projectOptions.find((p) => p.id === projectFilter) ?? null;
+  const pickedStats = picked ? projectStats.get(picked.id) ?? { total: 0, open: 0, done: 0, late: 0, blocked: 0 } : null;
+  const openTotal = tasks.filter((t) => t.status !== 'done').length;
+
   const grouped = useMemo(() => {
     const map = new Map<string, BoardTask[]>();
-    for (const col of COLUMNS) map.set(col.key, []);
+    for (const col of columns) map.set(col.key, []);
     for (const t of filtered) {
-      const list = map.get(t.workflow_stage);
+      // a task in a stage that has no column any more shows in the first one
+      const list = map.get(t.workflow_stage) ?? map.get('backlog');
       if (list) list.push(t);
-      else map.set(t.workflow_stage, [t]);
     }
     return map;
-  }, [filtered]);
+  }, [filtered, columns]);
 
   const insights = useMemo(() => {
     const list: string[] = [];
     const blocked = tasks.filter((t) => t.is_blocked && t.status !== 'done');
     if (blocked.length > 0) list.push(`${blocked.length}টা টাস্ক ব্লকড অবস্থায় আছে।`);
 
-    const nonEmptyCols = COLUMNS.filter((c) => c.key !== 'completed' && c.key !== 'backlog').map((c) => ({ ...c, count: grouped.get(c.key)?.length ?? 0 }));
+    const nonEmptyCols = columns.filter((c) => c.key !== 'completed' && c.key !== 'backlog').map((c) => ({ ...c, count: grouped.get(c.key)?.length ?? 0 }));
     const busiest = nonEmptyCols.sort((a, b) => b.count - a.count)[0];
     if (busiest && busiest.count >= 4) list.push(`"${busiest.label}" কলামে কাজ জমে গেছে (${busiest.count}টা) — নজর দেওয়া দরকার।`);
 
@@ -505,7 +595,7 @@ export default function BoardPage() {
 
     if (list.length === 0) list.push('বোর্ড এই মুহূর্তে ভালো অবস্থায় আছে — কোনো জরুরি সতর্কতা নেই।');
     return list;
-  }, [tasks, grouped, assigneeOptions, today]);
+  }, [tasks, grouped, assigneeOptions, today, columns]);
 
   if (sessionLoading) return null;
   if (!user) return <SignInScreen />;
@@ -535,7 +625,7 @@ export default function BoardPage() {
             ))}
           </div>
         )}
-        <button className="btn btn-accent" onClick={() => setShowCreate(true)}><Icon name="plus" /> টাস্ক</button>
+        <button className="btn btn-accent" onClick={() => { if (projectFilter && !newProjectId) setNewProjectId(projectFilter); setShowCreate(true); }}><Icon name="plus" /> টাস্ক</button>
         <a className="icon-btn" href="/tasks" title="টেবিল ভিউ"><Icon name="layers" /></a>
         <button className="icon-btn" disabled title="শীঘ্রই আসছে"><Icon name="sort" /></button>
         <button className="icon-btn" disabled title="শীঘ্রই আসছে"><Icon name="share" /></button>
@@ -565,7 +655,7 @@ export default function BoardPage() {
                 <option key={a.id} value={a.id}>{a.full_name}</option>
               ))}
             </select>
-            <select className="filter-select" value={projectFilter} onChange={(e) => setProjectFilter(e.target.value)}>
+            <select className="filter-select" value={projectFilter} onChange={(e) => chooseProject(e.target.value)}>
               <option value="">সব প্রজেক্ট</option>
               {projectOptions.map((p) => (
                 <option key={p.id} value={p.id}>{p.name}</option>
@@ -579,13 +669,51 @@ export default function BoardPage() {
                 setSearch('');
                 setPriorityFilter(new Set());
                 setAssigneeFilter('');
-                setProjectFilter('');
+                chooseProject('');
               }}
             >
               <Icon name="close" size={12} /> Clear
             </button>
             <button className="filter-chip saved-views" disabled title="শীঘ্রই আসছে"><Icon name="bookmark" size={12} /> Saved Views</button>
+            {isAdmin && <button className="filter-chip" onClick={() => setColEdit(columns.map((c) => ({ ...c })))}><Icon name="settings" size={12} /> কলাম পরিবর্তন</button>}
           </div>
+      {/* PROJECT SWITCHER: one tap to work on a single project, with its own numbers */}
+      <div className="projbar" role="tablist" aria-label="প্রজেক্ট">
+        <button type="button" role="tab" aria-selected={!projectFilter} className={`proj-chip${!projectFilter ? ' on' : ''}`} onClick={() => chooseProject('')}>
+          সব প্রজেক্ট<em className="tabular">{openTotal}</em>
+        </button>
+        {switcher.map((p) => {
+          const st = projectStats.get(p.id);
+          return (
+            <button type="button" role="tab" aria-selected={projectFilter === p.id} key={p.id} className={`proj-chip${projectFilter === p.id ? ' on' : ''}${st ? '' : ' empty'}`} onClick={() => chooseProject(p.id)} title={p.name}>
+              <span className="pc-dot" style={{ background: projectColor(p.id) }}></span>
+              <span className="pc-name">{p.name}</span>
+              <em className="tabular">{st?.open ?? 0}</em>
+              {!!st?.late && <i className="pc-late" title={`${st.late}টা দেরি`}></i>}
+            </button>
+          );
+        })}
+      </div>
+      {picked && pickedStats && (
+        <div className="projsum">
+          <div className="ps-name"><span className="pc-dot" style={{ background: projectColor(picked.id) }}></span>{picked.name}</div>
+          <div className="ps-stats">
+            <span><b className="tabular">{pickedStats.total}</b> টাস্ক</span>
+            <span><b className="tabular">{pickedStats.open}</b> চালু</span>
+            <span><b className="tabular">{pickedStats.done}</b> সম্পন্ন</span>
+            <span className={pickedStats.late ? 'bad' : ''}><b className="tabular">{pickedStats.late}</b> দেরি</span>
+            <span className={pickedStats.blocked ? 'bad' : ''}><b className="tabular">{pickedStats.blocked}</b> ব্লকড</span>
+          </div>
+          <div className="ps-progress" title="সম্পন্ন টাস্ক">
+            <div className="ps-track"><span style={{ width: `${pickedStats.total > 0 ? Math.round((pickedStats.done / pickedStats.total) * 100) : 0}%` }}></span></div>
+            <b className="tabular">{pickedStats.total > 0 ? Math.round((pickedStats.done / pickedStats.total) * 100) : 0}%</b>
+          </div>
+          <div className="ps-actions">
+            <button type="button" className="filter-chip" onClick={() => { setNewProjectId(picked.id); setShowCreate(true); }}><Icon name="plus" size={12} /> এই প্রজেক্টে টাস্ক</button>
+            <a className="filter-chip" href={`/projects/${picked.id}`}><Icon name="external" size={12} /> প্রজেক্ট খুলুন</a>
+          </div>
+        </div>
+      )}
       {error && (
             <div style={{ margin: '10px 20px 0', padding: '10px 14px', borderRadius: 10, background: 'var(--danger-soft)', color: 'var(--danger)', fontSize: 12.5 }}>{error}</div>
           )}
@@ -595,7 +723,7 @@ export default function BoardPage() {
               <p style={{ padding: 20, fontSize: 13, color: 'var(--ink-faint)' }}>লোড হচ্ছে…</p>
             ) : (
               <div className="board-track">
-                {COLUMNS.map((col) => {
+                {columns.map((col) => {
                   const colTasks = grouped.get(col.key) ?? [];
                   const doneCount = colTasks.filter((t) => t.status === 'done').length;
                   const fillPct = colTasks.length > 0 ? Math.round((doneCount / colTasks.length) * 100) : 0;
@@ -682,6 +810,48 @@ export default function BoardPage() {
               </div>
             )}
           </div>
+      {/* ============ RIGHT DRAWER: EDIT THE BOARD COLUMNS (admins) ============ */}
+      <div className={`overlay-scrim${isAdmin && colEdit ? ' open' : ''}`} onClick={() => !colSaving && setColEdit(null)}></div>
+      <aside className={`drawer${isAdmin && colEdit ? ' open' : ''}`} aria-label="বোর্ডের কলাম">
+        {isAdmin && colEdit && (
+          <>
+            <div className="drawer-head">
+              <button className="icon-btn" onClick={() => setColEdit(null)} disabled={colSaving}><Icon name="close" /></button>
+              <span className="drawer-head-title">বোর্ডের কলাম</span>
+            </div>
+            <div className="drawer-body">
+              <p className="drawer-desc colmgr-help">নাম বদলান, রং দিন, উপর-নিচে সরান, নতুন কলাম যোগ করুন বা মুছুন। কলাম মুছলে তার টাস্কগুলো Backlog-এ চলে যায়। প্রথম (Backlog) আর শেষ (Completed) কলাম থাকবেই।</p>
+              {!colsReady && (
+                <div className="colmgr-note">কলাম বদলাতে একবার SQL চালাতে হবে (Supabase SQL Editor-এ)। <button type="button" className="link-btn" onClick={() => { void navigator.clipboard.writeText(BOARD_COLUMNS_SQL); setCopied(true); setTimeout(() => setCopied(false), 2000); }}>{copied ? 'কপি হয়েছে' : 'SQL কপি করুন'}</button></div>
+              )}
+              <div className="colmgr-list">
+                {colEdit.map((c, i) => {
+                  const locked = LOCKED.has(c.key);
+                  const count = tasks.filter((t) => t.workflow_stage === c.key).length;
+                  return (
+                    <div key={c.key} className="colmgr-row">
+                      <input type="color" value={c.dot} aria-label="রং" onChange={(e) => setColEdit((l) => l && l.map((x, k) => (k === i ? { ...x, dot: e.target.value } : x)))} />
+                      <input type="text" value={c.label} maxLength={40} aria-label="কলামের নাম" placeholder="কলামের নাম" onChange={(e) => setColEdit((l) => l && l.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} />
+                      <span className="colmgr-count tabular">{count} টাস্ক</span>
+                      <button type="button" className="card-action-btn" disabled={locked || i <= 1} onClick={() => moveCol(i, -1)} title="উপরে সরান">↑</button>
+                      <button type="button" className="card-action-btn" disabled={locked || i >= colEdit.length - 2} onClick={() => moveCol(i, 1)} title="নিচে সরান">↓</button>
+                      <button type="button" className="card-action-btn" disabled={locked} onClick={() => setColEdit((l) => l && l.filter((_, k) => k !== i))} title={locked ? 'এই কলাম মোছা যাবে না' : 'মুছুন'}><Icon name="trash" size={13} /></button>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="colmgr-more">
+                <button type="button" className="filter-chip" onClick={() => setColEdit((l) => (l ? [...l.slice(0, -1), { key: `c_${Math.random().toString(36).slice(2, 8)}`, label: '', dot: '#8F86FF' }, l[l.length - 1]] : l))}><Icon name="plus" size={12} /> নতুন কলাম</button>
+                <button type="button" className="filter-chip" onClick={() => setColEdit(DEFAULT_COLUMNS.map((c) => ({ ...c })))}>ডিফল্টে ফেরান</button>
+              </div>
+            </div>
+            <div className="colmgr-foot">
+              <button type="button" className="filter-chip" onClick={() => setColEdit(null)} disabled={colSaving}>বাতিল</button>
+              <button type="button" className="btn btn-accent" onClick={() => void saveColumns()} disabled={colSaving || !colsReady}>{colSaving ? 'সেভ হচ্ছে…' : 'সেভ করুন'}</button>
+            </div>
+          </>
+        )}
+      </aside>
       {/* ============ RIGHT INSPECTOR DRAWER ============ */}
       <div className={`overlay-scrim${drawerTask ? ' open' : ''}`} onClick={closeDrawer}></div>
       <aside className={`drawer${drawerTask ? ' open' : ''}`} aria-label="টাস্ক ইন্সপেক্টর">

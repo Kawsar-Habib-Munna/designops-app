@@ -1,0 +1,46 @@
+/* Insights (money, delivery, effort). Header, cards, tabs, panels and buttons come from projects.css / pm.css / PmStat.
+   Same look as Hierarchy, Flow and Risks: light weights, hairlines, dotted row lines, room to breathe. */
+.pm-root .rp-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.pm-root .rp-bar { margin-bottom: 20px; }
+.pm-root .rp-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.pm-root .bad { color: var(--danger); font-weight: 600; }
+
+.pm-root .rp-sec { padding: 0 0 12px; scroll-margin-top: 16px; }
+.pm-root .rp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 28px 32px 20px; }
+.pm-root .rp-head h3 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.pm-root .rp-head p { margin: 6px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-faint); }
+.pm-root .rp-legend { display: flex; gap: 20px; font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+.pm-root .rp-legend span { display: inline-flex; align-items: center; gap: 8px; }
+.pm-root .rp-legend i { width: 10px; height: 10px; border-radius: 3px; }
+.pm-root .rp-legend i.ok { background: var(--accent); }
+.pm-root .rp-legend i.late { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+
+/* tables: a quiet header and dotted lines between rows */
+.pm-root .rp-table { min-width: 800px; }
+.pm-root .rp-table thead th { height: 44px; padding-top: 0; padding-bottom: 0; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-faint); border-bottom: 1px solid var(--border-soft); }
+.pm-root .rp-table th:first-child, .pm-root .rp-table td:first-child { min-width: 260px; max-width: 300px; padding-left: 32px; }
+.pm-root .rp-table td { height: 72px; border-bottom: 1px dotted var(--border); font-size: 13px; color: var(--ink-soft); }
+.pm-root .rp-table tbody tr:last-child td { border-bottom: 0; }
+.pm-root .rp-table .pm-name { font-weight: 600; }
+.pm-root .rp-table tfoot td { padding-top: 18px; padding-bottom: 18px; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface); border-top: 1px solid var(--border-soft); }
+.pm-root .rp-empty { padding: 48px 24px !important; text-align: center; font-size: 14px; color: var(--ink-faint); }
+.pm-root .rp-pct { display: flex; align-items: center; gap: 16px; min-width: 200px; }
+.pm-root .rp-pct .progress-track { flex: 1; height: 4px; }
+.pm-root .rp-pct .progress-track span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.pm-root .rp-pct .progress-track span.over { background: var(--danger); }
+.pm-root .rp-pct b { width: 40px; text-align: right; font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+
+/* the bar chart: slim bars, a hairline baseline */
+.pm-root .rp-chart { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; height: 240px; margin: 0 32px; padding: 12px 0 14px; border-bottom: 1px solid var(--border-soft); }
+.pm-root .rp-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.pm-root .rp-num { font-size: 12px; font-weight: 600; color: var(--ink-soft); min-height: 16px; }
+.pm-root .rp-stack { display: flex; flex-direction: column; justify-content: flex-end; width: 100%; max-width: 44px; min-height: 4px; border-radius: 8px 8px 3px 3px; overflow: hidden; background: var(--surface-muted); flex: none; }
+.pm-root .rp-ok { background: var(--accent); min-height: 0; }
+.pm-root .rp-late { background: color-mix(in srgb, var(--accent) 30%, var(--surface)); }
+.pm-root .rp-lbl { margin-top: 2px; font-size: 11px; color: var(--ink-faint); }
+
+@media (max-width: 900px) {
+  .pm-root .rp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-root .rp-head { padding: 22px 20px 16px; }
+  .pm-root .rp-chart { gap: 8px; margin: 0 16px; }
+}
