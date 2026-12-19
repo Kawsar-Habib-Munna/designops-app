@@ -36,10 +36,10 @@ export async function fetchHired(): Promise<{ ready: boolean; people: HiredPerso
 export const shortDate = (iso: string | null) => (iso ? new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
 
 // the message that goes out on WhatsApp: one person's tasks, or everybody's
-export function shareText(people: HiredPerson[], tasks: HiredTask[], projectName: (id: string | null) => string | null): string {
+export function shareText(people: HiredPerson[], tasks: HiredTask[], projectName: (id: string | null) => string | null, includeDone = false): string {
   const lines: string[] = [];
   for (const p of people) {
-    const mine = tasks.filter((t) => t.person_id === p.id && t.status !== 'done');
+    const mine = tasks.filter((t) => t.person_id === p.id && (includeDone || t.status !== 'done'));
     if (mine.length === 0) continue;
     lines.push(`*${p.full_name}*`);
     mine.forEach((t, i) => {

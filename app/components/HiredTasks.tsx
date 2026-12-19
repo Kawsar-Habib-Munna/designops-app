@@ -15,6 +15,28 @@ import { addDays } from '@/lib/milestones';
 import { fetchHired, PRIORITY_LABEL, shareText, shortDate, type HiredCheck, type HiredPerson, type HiredPriority, type HiredTask } from '@/lib/hired';
 
 type Project = { id: string; name: string };
+// the filters of the list and of the preview (the preview starts from the list's and can be changed on its own)
+type HFilter = { q: string; person: string; project: string; status: 'open' | 'done' | 'all'; prio: '' | HiredPriority; due: '' | 'overdue' | 'today' | 'week' | 'none'; aFrom: string; aTo: string; dFrom: string; dTo: string };
+// every filter except the status one
+function hiredMatches(t: HiredTask, f: HFilter, people: HiredPerson[], today: string): boolean {
+  const needle = f.q.trim().toLowerCase();
+  if (needle && !`${t.title} ${t.description ?? ''} ${people.find((p) => p.id === t.person_id)?.full_name ?? ''}`.toLowerCase().includes(needle)) return false;
+  if (f.person && t.person_id !== f.person) return false;
+  if (f.project && (f.project === 'none' ? t.project_id !== null : t.project_id !== f.project)) return false;
+  if (f.prio && t.priority !== f.prio) return false;
+  const assigned = new Date(t.created_at).toLocaleDateString('en-CA'); // the day it was given, in local time
+  if (f.aFrom && assigned < f.aFrom) return false;
+  if (f.aTo && assigned > f.aTo) return false;
+  if ((f.dFrom || f.dTo) && !t.due_date) return false;
+  if (f.dFrom && t.due_date && t.due_date < f.dFrom) return false;
+  if (f.dTo && t.due_date && t.due_date > f.dTo) return false;
+  if (f.due === 'none') return !t.due_date;
+  if (f.due === 'overdue') return t.status !== 'done' && !!t.due_date && t.due_date < today;
+  if (f.due === 'today') return t.due_date === today;
+  if (f.due === 'week') return !!t.due_date && t.due_date >= today && t.due_date <= addDays(today, 6);
+  return true;
+}
+const statusOk = (t: HiredTask, s: HFilter['status']) => s === 'all' || (s === 'done' ? t.status === 'done' : t.status !== 'done');
 type PersonForm = { id: string | null; name: string; note: string };
 type TaskForm = { id: string | null; personId: string; title: string; description: string; projectId: string; priority: HiredPriority; due: string; hours: string; checklist: string[] };
 
@@ -148,31 +170,12 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
   }
 
   // every filter except the status one: it also decides what the preview and the shared sheet contain
-  const weekEnd = addDays(today, 6);
-  const matchesFilters = (t: HiredTask) => {
-    const needle = q.trim().toLowerCase();
-    if (needle && !`${t.title} ${t.description ?? ''} ${people.find((p) => p.id === t.person_id)?.full_name ?? ''}`.toLowerCase().includes(needle)) return false;
-    if (fPerson && t.person_id !== fPerson) return false;
-    if (fProject && (fProject === 'none' ? t.project_id !== null : t.project_id !== fProject)) return false;
-    if (fPrio && t.priority !== fPrio) return false;
-    const assigned = new Date(t.created_at).toLocaleDateString('en-CA'); // the day it was given, in local time
-    if (aFrom && assigned < aFrom) return false;
-    if (aTo && assigned > aTo) return false;
-    if ((dFrom || dTo) && !t.due_date) return false;
-    if (dFrom && t.due_date && t.due_date < dFrom) return false;
-    if (dTo && t.due_date && t.due_date > dTo) return false;
-    if (fDue === 'none') return !t.due_date;
-    if (fDue === 'overdue') return t.status !== 'done' && !!t.due_date && t.due_date < today;
-    if (fDue === 'today') return t.due_date === today;
-    if (fDue === 'week') return !!t.due_date && t.due_date >= today && t.due_date <= weekEnd;
-    return true;
-  };
-  const filteredTasks = tasks.filter((t) => matchesFilters(t) && (fStatus === 'all' || (fStatus === 'done' ? t.status === 'done' : t.status !== 'done')));
+  const pageFilter: HFilter = { q, person: fPerson, project: fProject, status: fStatus, prio: fPrio, due: fDue, aFrom, aTo, dFrom, dTo };
+  const matchesFilters = (t: HiredTask) => hiredMatches(t, pageFilter, people, today);
+  const filteredTasks = tasks.filter((t) => matchesFilters(t) && statusOk(t, fStatus));
   const shownTasks = (personId: string) => filteredTasks.filter((t) => t.person_id === personId);
   const filtering = !!(q.trim() || fPerson || fProject || fPrio || fDue || aFrom || aTo || dFrom || dTo || fStatus !== 'open');
   const visiblePeople = filtering ? people.filter((p) => shownTasks(p.id).length > 0) : people;
-  const previewTasks = tasks.filter(matchesFilters);
-  const openCount = previewTasks.filter((t) => t.status !== 'done').length;
   const clearFilters = () => {
     setQ('');
     setFPerson('');
@@ -210,7 +213,7 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
         <div className="ht-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPersonForm({ id: null, name: '', note: '' })}>+ Add person</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowImport(true)}>Import from AI</button>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview({ personId: null })} disabled={openCount === 0}>Preview</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPreview({ personId: null })} disabled={tasks.length === 0}>Preview</button>
           <button type="button" className="btn btn-accent btn-sm" onClick={() => openTask(people[0]?.id ?? '')} disabled={people.length === 0}>+ Hired task</button>
         </div>
       </div>
@@ -291,7 +294,7 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
                   <button type="button" className="ht-icon" title="Add a task" aria-label={`Add a task for ${p.full_name}`} onClick={() => openTask(p.id)}>+</button>
                 </header>
                 <div className="ht-person-tools">
-                  <button type="button" onClick={() => setPreview({ personId: p.id })} disabled={mine.every((t) => t.status === 'done')}>Preview &amp; share</button>
+                  <button type="button" onClick={() => setPreview({ personId: p.id })} disabled={mine.length === 0}>Preview &amp; share</button>
                   <button type="button" onClick={() => setPersonForm({ id: p.id, name: p.full_name, note: p.note ?? '' })}>Rename</button>
                   <button type="button" className="danger" onClick={() => void removePerson(p)}>Remove</button>
                 </div>
@@ -412,7 +415,7 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
       )}
 
       {showImport && <ImportModal people={people} projects={projects} userId={userId} onClose={() => setShowImport(false)} onDone={async (m) => { setShowImport(false); flash(m); await reload(); }} />}
-      {preview && <PreviewModal people={people} tasks={previewTasks} personId={preview.personId} projectName={projectName} onClose={() => setPreview(null)} flash={flash} />}
+      {preview && <PreviewModal people={people} tasks={tasks} projects={projects} initial={{ ...pageFilter, status: 'open', person: preview.personId ?? pageFilter.person }} lockPerson={!!preview.personId} projectName={projectName} onClose={() => setPreview(null)} flash={flash} />}
     </div>
   );
 }
@@ -616,7 +619,7 @@ function ImportModal({ people, projects, userId, onClose, onDone }: { people: Hi
 }
 
 // -------------------------------------------------------------------- preview, PDF and WhatsApp
-function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: { people: HiredPerson[]; tasks: HiredTask[]; personId: string | null; projectName: (id: string | null) => string | null; onClose: () => void; flash: (m: string) => void }) {
+function PreviewModal({ people, tasks: allTasks, projects, initial, lockPerson, projectName, onClose, flash }: { people: HiredPerson[]; tasks: HiredTask[]; projects: Project[]; initial: HFilter; lockPerson: boolean; projectName: (id: string | null) => string | null; onClose: () => void; flash: (m: string) => void }) {
   const sheet = useRef<HTMLDivElement>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(1); // how much the visible sheet is shrunk to fit a narrow screen
@@ -628,15 +631,22 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const shown = people.filter((p) => (!personId || p.id === personId) && tasks.some((t) => t.person_id === p.id && t.status !== 'done'));
-  const text = shareText(shown, tasks, projectName);
-  const total = shown.reduce((n, p) => n + tasks.filter((t) => t.person_id === p.id && t.status !== 'done').length, 0);
-  const title = personId ? shown[0]?.full_name ?? 'Hired tasks' : 'Hired tasks';
+  // the preview starts from the list's filters and has its own, so what is shared can be narrowed here
+  const [f, setF] = useState<HFilter>(initial);
+  const set = <K extends keyof HFilter>(k: K, v: HFilter[K]) => setF((cur) => ({ ...cur, [k]: v }));
+  const today = todayISO();
+  const tasks = allTasks.filter((t) => hiredMatches(t, f, people, today) && statusOk(t, f.status));
+  const shown = people.filter((p) => tasks.some((t) => t.person_id === p.id));
+  const text = shareText(shown, tasks, projectName, f.status !== 'open');
+  const total = tasks.length;
+  const personId = f.person || null;
+  const title = lockPerson || f.person ? shown[0]?.full_name ?? 'Hired tasks' : 'Hired tasks';
+  const narrowed = JSON.stringify(f) !== JSON.stringify(initial);
 
   // The PDF and the picture are made first, as soon as the preview opens (and again if what it shows changes). The buttons
   // stay off until both are ready: a share window has to open the moment a button is pressed, which is impossible while a file
   // is still being drawn.
-  const key = `${personId ?? 'all'}|${text}`;
+  const key = `${personId ?? 'all'}|${f.status}|${text}`;
   const [made, setMade] = useState<{ key: string; pdf: File | null; image: File | null } | null>(null);
   const [attempt, setAttempt] = useState(0);
   const ready = !!made && made.key === key && !!made.pdf && !!made.image;
@@ -706,8 +716,8 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
         </div>
         <div className="ht-sheet-date">{shortDate(todayISO())}</div>
       </div>
-      {shown.length === 0 ? <p className="ht-none">Nothing open to share.</p> : shown.map((p) => {
-        const mine = tasks.filter((t) => t.person_id === p.id && t.status !== 'done');
+      {shown.length === 0 ? <p className="ht-none">Nothing matches these filters.</p> : shown.map((p) => {
+        const mine = tasks.filter((t) => t.person_id === p.id);
         return (
           <div className="ht-sheet-person" key={p.id}>
             <h3>{p.full_name}{p.note ? <small> · {p.note}</small> : null}</h3>
@@ -718,7 +728,7 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
                   <tr key={t.id}>
                     <td>{i + 1}</td>
                     <td>
-                      <b>{t.title}</b>
+                      <b style={t.status === 'done' ? { textDecoration: 'line-through', color: '#A3A3AE' } : undefined}>{t.status === 'done' ? '✓ ' : ''}{t.title}</b>
                       {t.description && <div className="ht-sheet-desc">{t.description}</div>}
                       {t.checklist.map((c, k) => <div className="ht-sheet-step" key={k}>{c.done ? '✓' : '○'} {c.label}</div>)}
                     </td>
@@ -739,7 +749,7 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
     <div className="ht-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="ht-preview" role="dialog" aria-modal="true" aria-label="Preview">
         <div className="ht-preview-bar">
-          <div><b>{title}</b><small>{total} open task{total === 1 ? '' : 's'}</small></div>
+          <div><b>{title}</b><small>{total} {f.status === 'open' ? 'open ' : f.status === 'done' ? 'finished ' : ''}task{total === 1 ? '' : 's'}</small></div>
           <button type="button" className="ht-preview-close" onClick={onClose} aria-label="Close">×</button>
         </div>
         <div className="ht-preview-actions">
@@ -748,6 +758,49 @@ function PreviewModal({ people, tasks, personId, projectName, onClose, flash }: 
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => download('pdf')} disabled={!ready || total === 0}>Download PDF</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => download('image')} disabled={!ready || total === 0}>Download image</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => flash('Copied.'))}>Copy text</button>
+        </div>
+        <div className="ht-filters ht-preview-filters" role="search" aria-label="Filter the preview">
+          <input className="ht-f-search" type="search" value={f.q} onChange={(e) => set('q', e.target.value)} placeholder="Search…" aria-label="Search" />
+          {!lockPerson && (
+            <select value={f.person} onChange={(e) => set('person', e.target.value)} aria-label="Person">
+              <option value="">All people</option>
+              {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
+            </select>
+          )}
+          <select value={f.project} onChange={(e) => set('project', e.target.value)} aria-label="Project">
+            <option value="">All projects</option>
+            <option value="none">No project</option>
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+          </select>
+          <select value={f.status} onChange={(e) => set('status', e.target.value as HFilter['status'])} aria-label="Status">
+            <option value="open">Open</option>
+            <option value="done">Finished</option>
+            <option value="all">Open and finished</option>
+          </select>
+          <select value={f.prio} onChange={(e) => set('prio', e.target.value as HFilter['prio'])} aria-label="Priority">
+            <option value="">Any priority</option>
+            {(Object.keys(PRIORITY_LABEL) as HiredPriority[]).map((k) => <option key={k} value={k}>{PRIORITY_LABEL[k]}</option>)}
+          </select>
+          <select value={f.due} onChange={(e) => set('due', e.target.value as HFilter['due'])} aria-label="Due date">
+            <option value="">Any due status</option>
+            <option value="overdue">Overdue</option>
+            <option value="today">Due today</option>
+            <option value="week">Due in 7 days</option>
+            <option value="none">No due date</option>
+          </select>
+          <div className="ht-f-range" role="group" aria-label="Assigned date">
+            <span>Assigned</span>
+            <input type="date" value={f.aFrom} max={f.aTo || undefined} onChange={(e) => set('aFrom', e.target.value)} aria-label="Assigned from" />
+            <i>–</i>
+            <input type="date" value={f.aTo} min={f.aFrom || undefined} onChange={(e) => set('aTo', e.target.value)} aria-label="Assigned to" />
+          </div>
+          <div className="ht-f-range" role="group" aria-label="Due date range">
+            <span>Due</span>
+            <input type="date" value={f.dFrom} max={f.dTo || undefined} onChange={(e) => set('dFrom', e.target.value)} aria-label="Due from" />
+            <i>–</i>
+            <input type="date" value={f.dTo} min={f.dFrom || undefined} onChange={(e) => set('dTo', e.target.value)} aria-label="Due to" />
+          </div>
+          {narrowed && <button type="button" className="ht-f-clear" onClick={() => setF(initial)}>Reset</button>}
         </div>
         {total > 0 && (
           <div className={`ht-preview-status${ready ? ' ok' : failed ? ' bad' : ''}`} role="status">

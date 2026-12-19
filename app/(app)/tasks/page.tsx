@@ -120,7 +120,7 @@ function Icon({ name, size = 15, color = 'currentColor' }: { name: IconName; siz
 
 type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null; is_admin?: boolean };
 type ProjectOption = { id: string; name: string };
-type AssigneeOption = { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null };
+type AssigneeOption = { id: string; full_name: string; role?: string | null; avatar_color: string | null; avatar_url: string | null };
 
 type TaskRow = {
   id: string;
@@ -275,6 +275,8 @@ function TasksPageInner() {
   const [exportingPdf, setExportingPdf] = useState(false);
   const [sharingPdf, setSharingPdf] = useState(false);
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
+  // the team tasks sheet as cards (the first look) or as a table, one per person
+  const [shareLayout, setShareLayout] = useState<'cards' | 'table'>('cards');
   const [sharePreparing, setSharePreparing] = useState(false);
   const shareFilesRef = useRef<{ pdf: File } | null>(null);
   const teamExportRef = useRef<HTMLDivElement>(null);
@@ -480,7 +482,7 @@ function TasksPageInner() {
       supabase.from('comments').select('task_id'),
       supabase.from('attachments').select('task_id'),
       supabase.from('projects').select('id, name').order('name'),
-      supabase.from('profiles').select('id, full_name, avatar_color, avatar_url').order('full_name'),
+      supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url').order('full_name'),
       supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url, is_admin').eq('id', uid).single(),
       supabase.from('checklist_items').select('id, task_id, label, is_done, position').order('position'),
     ]);
@@ -692,6 +694,18 @@ function TasksPageInner() {
         .catch((err) => console.error(err))
         .finally(() => setSharePreparing(false));
     }, 150);
+  }
+  // switching the look builds the PDF and the picture again from the new sheet
+  function changeShareLayout(layout: 'cards' | 'table') {
+    if (layout === shareLayout) return;
+    setShareLayout(layout);
+    shareFilesRef.current = null;
+    setSharePreparing(true);
+    window.setTimeout(() => {
+      prepareShareFiles()
+        .catch((err) => console.error(err))
+        .finally(() => setSharePreparing(false));
+    }, 250);
   }
   function closeSharePreview() {
     setSharePreviewOpen(false);
@@ -1370,6 +1384,55 @@ function TasksPageInner() {
   if (sessionLoading) return null;
   if (!user) return <SignInScreen />;
 
+  // the team tasks sheet as a table, the same look as the Hired tasks preview (its classes, in hired-tasks.css): a header, then a
+  // heading and a bordered table for each person
+  const dmy = (iso: string) => new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  const exportTableContent = (
+    <>
+      <div className="ht-sheet-head">
+        <div>
+          <div className="ht-sheet-brand">FLOW 53</div>
+          <div className="ht-sheet-sub">Team tasks</div>
+        </div>
+        <div className="ht-sheet-date">{dmy(today)}</div>
+      </div>
+      {memberTaskCards.map((m) => (
+        <div className="ht-sheet-person" key={m.profile.id}>
+          <h3>{m.profile.full_name}{m.profile.role ? <small> · {m.profile.role}</small> : null}</h3>
+          {m.personTasks.length === 0 ? (
+            <p className="ht-none">All clear</p>
+          ) : m.shown.length === 0 ? (
+            <p className="ht-none">No tasks match the current filter</p>
+          ) : (
+            <table>
+              <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
+              <tbody>
+                {m.shown.map((task, i) => {
+                  const checklist = checklistByTask.get(task.id) ?? [];
+                  const isDone = task.status === 'done';
+                  const prio = PRIORITY_EN[task.priority] ?? PRIORITY_EN.normal;
+                  return (
+                    <tr key={task.id}>
+                      <td style={{ color: '#5B4FE8' }}>{i + 1}</td>
+                      <td>
+                        <b style={isDone ? { textDecoration: 'line-through', color: '#A3A3AE' } : undefined}>{isDone ? '✓ ' : ''}{task.title}</b>
+                        {task.description && <div className="ht-sheet-desc"><RichText text={task.description} /></div>}
+                        {checklist.map((item) => <div className="ht-sheet-step" key={item.id} style={item.is_done ? { textDecoration: 'line-through', color: '#A3A3AE' } : undefined}>{item.is_done ? '✓' : '○'} {item.label}</div>)}
+                      </td>
+                      <td>{task.projects?.name ?? '—'}</td>
+                      <td>{prio.label}</td>
+                      <td className="nowrap">{task.due_date ? dmy(task.due_date) : '—'}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </div>
+      ))}
+    </>
+  );
+
   // the weekly plan sheet, drawn once like the team tasks sheet: the hidden copy is captured, the preview window shows the same thing live.
   // Its children are the blocks a PDF page may end between (header, one block per day), each with 22px below it.
   const planSheetContent = (
@@ -1861,14 +1924,15 @@ function TasksPageInner() {
                 থিম (dark mode) নির্বিশেষে সবসময় লাইট/হার্ডকোডেড রঙে রেন্ডার হয়। */}
             <div
               ref={teamExportRef}
-              style={{ position: 'fixed', top: 0, left: -99999, width: 600, background: '#ffffff', padding: 32, fontFamily: SHEET_FONT, color: '#14141A' }}
+              className={shareLayout === 'table' ? 'ht-sheet' : undefined}
+              style={{ position: 'fixed', top: 0, left: -99999, width: shareLayout === 'table' ? 794 : 600, maxWidth: 'none', background: '#ffffff', padding: shareLayout === 'table' ? '36px 32px' : 32, boxSizing: 'content-box', fontFamily: SHEET_FONT, color: '#14141A' }}
             >
-              {exportDocContent}
+              {shareLayout === 'table' ? exportTableContent : exportDocContent}
             </div>
 
             {sharePreviewOpen && (
               <div className="sp-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSharePreview(); }}>
-                <div className="sp-box" role="dialog" aria-modal="true" aria-label="Share preview">
+                <div className="sp-box" style={shareLayout === 'table' ? { maxWidth: 940 } : undefined} role="dialog" aria-modal="true" aria-label="Share preview">
                   <div className="sp-head">
                     <div className="sp-head-text">
                       <div className="sp-title">Share preview</div>
@@ -1876,9 +1940,13 @@ function TasksPageInner() {
                     </div>
                     <button type="button" className="sp-close" onClick={closeSharePreview} aria-label="Close"><Icon name="close" size={16} /></button>
                   </div>
+                  <div className="sp-layout" role="group" aria-label="Preview style">
+                    <button type="button" className={shareLayout === 'cards' ? 'active' : ''} onClick={() => changeShareLayout('cards')}>Cards</button>
+                    <button type="button" className={shareLayout === 'table' ? 'active' : ''} onClick={() => changeShareLayout('table')}>Table</button>
+                  </div>
                   <div className="sp-body">
-                    <div className="sp-sheet" style={{ fontFamily: SHEET_FONT }}>
-                      {exportDocContent}
+                    <div className={`sp-sheet${shareLayout === 'table' ? ' ht-sheet' : ''}`} style={shareLayout === 'table' ? { fontFamily: SHEET_FONT, width: 794, maxWidth: 'none', padding: '36px 32px' } : { fontFamily: SHEET_FONT }}>
+                      {shareLayout === 'table' ? exportTableContent : exportDocContent}
                     </div>
                   </div>
                   <div className="sp-foot">
