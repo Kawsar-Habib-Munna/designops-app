@@ -25,6 +25,7 @@ import SignInScreen from '@/app/components/SignInScreen';
 import Avatar from '@/app/components/Avatar';
 import MilestoneSelect from '@/app/components/MilestoneSelect';
 import HiredTasks from '@/app/components/HiredTasks';
+import { fetchHired, PRIORITY_LABEL as HIRED_PRIORITY, type HiredPerson, type HiredTask } from '@/lib/hired';
 import { clampDay, type Milestone } from '@/lib/milestones';
 import RichTextField from '@/app/components/RichTextField';
 import RichText from '@/app/components/RichText';
@@ -277,6 +278,9 @@ function TasksPageInner() {
   const [sharePreviewOpen, setSharePreviewOpen] = useState(false);
   // the team tasks sheet as cards (the first look) or as a table, one per person
   const [shareLayout, setShareLayout] = useState<'cards' | 'table'>('cards');
+  // admins can put the hired people on the same sheet (they stay marked "Hired": they are not part of any team progress)
+  const [shareScope, setShareScope] = useState<'team' | 'both'>('team');
+  const [hiredData, setHiredData] = useState<{ people: HiredPerson[]; tasks: HiredTask[] } | null>(null);
   const [sharePreparing, setSharePreparing] = useState(false);
   const shareFilesRef = useRef<{ pdf: File } | null>(null);
   const teamExportRef = useRef<HTMLDivElement>(null);
@@ -590,6 +594,24 @@ function TasksPageInner() {
   }, [importText, importMemberFor, assigneeOptions]);
   const importReady = importRows.filter((r) => !importSkip[r.index] && r.memberId);
 
+  const hiredOnSheet = useMemo(() => {
+    if (shareScope !== 'both' || !hiredData) return [];
+    const q = search.trim().toLowerCase();
+    return hiredData.people
+      .map((p) => ({
+        person: p,
+        tasks: hiredData.tasks.filter(
+          (t) =>
+            t.person_id === p.id &&
+            t.status !== 'done' &&
+            (!q || t.title.toLowerCase().includes(q)) &&
+            (!dueDateFilter || t.due_date === dueDateFilter) &&
+            (!assignedDateFilter || new Date(t.created_at).toLocaleDateString('en-CA') === assignedDateFilter),
+        ),
+      }))
+      .filter((h) => h.tasks.length > 0);
+  }, [shareScope, hiredData, search, dueDateFilter, assignedDateFilter]);
+
   const memberTaskCards = useMemo(() => {
     const noConstraint = activeView === 'all' && !search.trim() && !dueDateFilter && !assignedDateFilter;
     const people = listScope === 'mine' && user ? assigneeOptions.filter((p) => p.id === user.id) : assigneeOptions;
@@ -686,6 +708,10 @@ function TasksPageInner() {
   // Preview: the team tasks sheet shown live in a window before it is shared
   function openSharePreview() {
     setSharePreviewOpen(true);
+    setShareScope('team');
+    if (profile?.is_admin) {
+      void fetchHired().then((d) => setHiredData(d.ready && d.tasks.some((t) => t.status !== 'done') ? { people: d.people, tasks: d.tasks } : null));
+    }
     shareFilesRef.current = null;
     setSharePreparing(true);
     // wait a moment so the sheet is on screen, then build the files in the background
@@ -696,9 +722,7 @@ function TasksPageInner() {
     }, 150);
   }
   // switching the look builds the PDF and the picture again from the new sheet
-  function changeShareLayout(layout: 'cards' | 'table') {
-    if (layout === shareLayout) return;
-    setShareLayout(layout);
+  function rebuildShareFiles() {
     shareFilesRef.current = null;
     setSharePreparing(true);
     window.setTimeout(() => {
@@ -707,8 +731,19 @@ function TasksPageInner() {
         .finally(() => setSharePreparing(false));
     }, 250);
   }
+  function changeShareLayout(layout: 'cards' | 'table') {
+    if (layout === shareLayout) return;
+    setShareLayout(layout);
+    rebuildShareFiles();
+  }
+  function changeShareScope(scope: 'team' | 'both') {
+    if (scope === shareScope) return;
+    setShareScope(scope);
+    rebuildShareFiles();
+  }
   function closeSharePreview() {
     setSharePreviewOpen(false);
+    setShareScope('team');
   }
 
   async function handleExportTeamTasksPdf() {
@@ -1392,7 +1427,7 @@ function TasksPageInner() {
       <div className="ht-sheet-head">
         <div>
           <div className="ht-sheet-brand">FLOW 53</div>
-          <div className="ht-sheet-sub">Team tasks</div>
+          <div className="ht-sheet-sub">{hiredOnSheet.length > 0 ? 'Team and hired tasks' : 'Team tasks'}</div>
         </div>
         <div className="ht-sheet-date">{dmy(today)}</div>
       </div>
@@ -1428,6 +1463,29 @@ function TasksPageInner() {
               </tbody>
             </table>
           )}
+        </div>
+      ))}
+      {hiredOnSheet.map((h) => (
+        <div className="ht-sheet-person" key={h.person.id}>
+          <h3>{h.person.full_name}<small> · Hired{h.person.note ? ` · ${h.person.note}` : ''}</small></h3>
+          <table>
+            <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
+            <tbody>
+              {h.tasks.map((t, i) => (
+                <tr key={t.id}>
+                  <td style={{ color: '#5B4FE8' }}>{i + 1}</td>
+                  <td>
+                    <b>{t.title}</b>
+                    {t.description && <div className="ht-sheet-desc">{t.description}</div>}
+                    {t.checklist.map((c, k) => <div className="ht-sheet-step" key={k} style={c.done ? { textDecoration: 'line-through', color: '#A3A3AE' } : undefined}>{c.done ? '✓' : '○'} {c.label}</div>)}
+                  </td>
+                  <td>{projectOptions.find((p) => p.id === t.project_id)?.name ?? '—'}</td>
+                  <td>{HIRED_PRIORITY[t.priority]}</td>
+                  <td className="nowrap">{t.due_date ? dmy(t.due_date) : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       ))}
     </>
@@ -1583,6 +1641,36 @@ function TasksPageInner() {
           </div>
         );
       })}
+      {hiredOnSheet.map((h) => (
+        <div key={h.person.id} style={{ marginBottom: 22, padding: 18, border: '1px solid #E8E8EC', borderRadius: 16, background: '#ffffff' }}>
+          <div style={{ marginBottom: 14 }}>
+            <div style={{ fontSize: 13.5, fontWeight: 800 }}>{h.person.full_name} <span style={{ fontSize: 10, fontWeight: 700, color: '#6E6E7A', border: '1px solid #E8E8EC', borderRadius: 6, padding: '1px 6px', marginLeft: 4 }}>HIRED</span></div>
+            <div style={{ fontSize: 11, color: '#6E6E7A', marginTop: 3 }}>{h.person.note ? `${h.person.note} · ` : ''}{h.tasks.length} open task{h.tasks.length > 1 ? 's' : ''}</div>
+          </div>
+          {h.tasks.map((t) => {
+            const metaParts = [
+              projectOptions.find((p) => p.id === t.project_id)?.name ?? null,
+              HIRED_PRIORITY[t.priority],
+              t.checklist.length > 0 ? `${t.checklist.filter((c) => c.done).length}/${t.checklist.length}` : null,
+              t.due_date ? `Due ${t.due_date.slice(8, 10)}/${t.due_date.slice(5, 7)}/${t.due_date.slice(0, 4)}` : null,
+            ].filter(Boolean);
+            return (
+              <div key={t.id} style={{ marginTop: 10, padding: '12px 14px', border: '1px solid #E8E8EC', borderRadius: 12, background: '#ffffff' }}>
+                <div style={{ fontSize: 12, fontWeight: 700 }}><span style={{ color: '#C9C9D1', fontWeight: 400 }}>○</span> {t.title}</div>
+                <div style={{ fontSize: 11, color: '#6E6E7A', marginTop: 4, marginLeft: 17 }}>{metaParts.join('   ·   ')}</div>
+                {t.description && <div style={{ fontSize: 11, color: '#3A3A44', marginTop: 5, marginLeft: 17 }}>{t.description}</div>}
+                {t.checklist.length > 0 && (
+                  <div style={{ marginLeft: 17, marginTop: 8, paddingLeft: 12, borderLeft: '1.5px solid #E8E8EC' }}>
+                    {t.checklist.map((c, k) => (
+                      <div key={k} style={{ fontSize: 11.5, padding: '3px 0', color: c.done ? '#A3A3AE' : '#14141A', textDecoration: c.done ? 'line-through' : 'none' }}>{c.done ? '☑' : '☐'} {c.label}</div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </>
   );
 
@@ -1940,6 +2028,12 @@ function TasksPageInner() {
                     </div>
                     <button type="button" className="sp-close" onClick={closeSharePreview} aria-label="Close"><Icon name="close" size={16} /></button>
                   </div>
+                  {hiredData && (
+                    <div className="sp-layout" role="group" aria-label="Who is on the sheet">
+                      <button type="button" className={shareScope === 'team' ? 'active' : ''} onClick={() => changeShareScope('team')}>Team only</button>
+                      <button type="button" className={shareScope === 'both' ? 'active' : ''} onClick={() => changeShareScope('both')}>Team + Hired</button>
+                    </div>
+                  )}
                   <div className="sp-layout" role="group" aria-label="Preview style">
                     <button type="button" className={shareLayout === 'cards' ? 'active' : ''} onClick={() => changeShareLayout('cards')}>Cards</button>
                     <button type="button" className={shareLayout === 'table' ? 'active' : ''} onClick={() => changeShareLayout('table')}>Table</button>
