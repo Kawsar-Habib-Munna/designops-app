@@ -50,7 +50,7 @@ import { formatMoney } from '@/lib/currency';
 import { getProjectCurrency } from '@/lib/projectCurrency';
 import SignatureFonts from '@/app/components/SignatureFonts';
 import { SIGNATURE_FONTS, signatureStyle } from '@/lib/signatureFonts';
-import { MAX_CUSTOM_SECTIONS, cleanCustomSections, newSectionId, parseCustomSections, sectionNumber, type CustomSection } from '@/lib/sowCustom';
+import { DEFAULT_SLOT, MAX_CUSTOM_SECTIONS, SLOTS, cleanCustomSections, layoutNumbers, newSectionId, parseCustomSections, type CustomSection, type Slot } from '@/lib/sowCustom';
 
 const ICON_PATHS: Record<string, string> = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
@@ -506,7 +506,7 @@ export default function AdminSowPage() {
   }
 
   function addCustomSection() {
-    setCustomSections((prev) => (prev.length >= MAX_CUSTOM_SECTIONS ? prev : [...prev, { id: newSectionId(), title: '', body: '' }]));
+    setCustomSections((prev) => (prev.length >= MAX_CUSTOM_SECTIONS ? prev : [...prev, { id: newSectionId(), title: '', body: '', after: DEFAULT_SLOT }]));
   }
   function updateCustomSection(id: string, patch: Partial<CustomSection>) {
     setCustomSections((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
@@ -514,16 +514,25 @@ export default function AdminSowPage() {
   function removeCustomSection(id: string) {
     setCustomSections((prev) => prev.filter((c) => c.id !== id));
   }
+  // up / down: swap with the nearest section in the same place (sections in different places never trade spots)
   function moveCustomSection(id: string, dir: -1 | 1) {
     setCustomSections((prev) => {
       const i = prev.findIndex((c) => c.id === id);
-      const j = i + dir;
-      if (i < 0 || j < 0 || j >= prev.length) return prev;
+      if (i < 0) return prev;
+      let j = i + dir;
+      while (j >= 0 && j < prev.length && prev[j].after !== prev[i].after) j += dir;
+      if (j < 0 || j >= prev.length) return prev;
       const next = [...prev];
       [next[i], next[j]] = [next[j], next[i]];
       return next;
     });
   }
+  const canMoveCustom = (id: string, dir: -1 | 1) => {
+    const i = customSections.findIndex((c) => c.id === id);
+    if (i < 0) return false;
+    for (let j = i + dir; j >= 0 && j < customSections.length; j += dir) if (customSections[j].after === customSections[i].after) return true;
+    return false;
+  };
 
   function addPaymentRow() {
     setPaymentRows((prev) => [...prev, { id: newRowId(), description: '', amount: '', dueDate: '' }]);
@@ -1237,20 +1246,25 @@ export default function AdminSowPage() {
                             <span className="se-step-num">5</span>
                             <div>
                               <h2 className="se-card-title">Custom sections</h2>
-                              <p className="se-card-hint">Add your own sections, for example Assumptions or Out of scope. They appear after the terms (from section 05) and are shown to the client. A section needs a title and some text.</p>
+                              <p className="se-card-hint">Add your own sections, for example Assumptions or Out of scope. Choose where each one goes: after Parties, Scope, Timeline, Payment Terms or Terms. Section numbers follow the order, and they are shown to the client. A section needs a title and some text.</p>
                             </div>
                           </div>
-                          {customSections.map((c, i) => (
+                          {customSections.map((c) => (
                             <div className="se-custom" key={c.id}>
                               <div className="se-custom-head">
-                                <span className="se-custom-num">{sectionNumber(5 + i)}</span>
+                                <span className="se-custom-num">{layoutNumbers(cleanCustomSections(customSections)).custom[c.id] ? `Section ${layoutNumbers(cleanCustomSections(customSections)).custom[c.id]}` : 'Not shown yet'}</span>
                                 <input className="field-input" value={c.title} onChange={(e) => updateCustomSection(c.id, { title: e.target.value })} placeholder="Section title" maxLength={80} />
-                                <button type="button" className="deliverable-remove" onClick={() => moveCustomSection(c.id, -1)} disabled={i === 0} aria-label="Move up">↑</button>
-                                <button type="button" className="deliverable-remove" onClick={() => moveCustomSection(c.id, 1)} disabled={i === customSections.length - 1} aria-label="Move down">↓</button>
+                                <button type="button" className="deliverable-remove" onClick={() => moveCustomSection(c.id, -1)} disabled={!canMoveCustom(c.id, -1)} aria-label="Move up">↑</button>
+                                <button type="button" className="deliverable-remove" onClick={() => moveCustomSection(c.id, 1)} disabled={!canMoveCustom(c.id, 1)} aria-label="Move down">↓</button>
                                 <button type="button" className="deliverable-remove" onClick={() => removeCustomSection(c.id)} aria-label="Remove section">
                                   <Icon name="close" size={12} />
                                 </button>
                               </div>
+                              <label className="se-custom-place">Show it after
+                                <select className="field-input" value={c.after} onChange={(e) => updateCustomSection(c.id, { after: e.target.value as Slot })}>
+                                  {SLOTS.map((sl) => <option key={sl.key} value={sl.key}>{sl.label}</option>)}
+                                </select>
+                              </label>
                               <RichTextField value={c.body} onChange={(v) => updateCustomSection(c.id, { body: v })} textareaClassName="field-textarea" placeholder="What this section says" showHint={false} />
                             </div>
                           ))}

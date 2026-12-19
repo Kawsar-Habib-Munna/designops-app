@@ -9,7 +9,7 @@ import { formatDateLong } from '@/lib/format';
 import SowRichText from './SowRichText';
 import SignatureFonts from './SignatureFonts';
 import { signatureStyle } from '@/lib/signatureFonts';
-import { parseCustomSections, sectionNumber } from '@/lib/sowCustom';
+import { customAfter, layoutNumbers, parseCustomSections, type Slot } from '@/lib/sowCustom';
 import { CURRENCY_SYMBOL } from '@/lib/currency';
 import { parseScheduleLine, scheduleAmountText } from '@/lib/paymentSchedule';
 import './sow-document.css';
@@ -123,6 +123,19 @@ export default function SowDocument({
   const paymentRows = parsePaymentRows(sow.payment_terms);
   const isSigned = sow.status === 'signed';
   const customSections = parseCustomSections(sow.custom_sections);
+  const nums = layoutNumbers(customSections);
+  const customBlock = (slot: Slot) =>
+    customAfter(customSections, slot).map((c) => (
+      <div className="sd-section" id={`sec-custom-${customSections.indexOf(c) + 1}`} key={c.id}>
+        <div className="sd-section-head">
+          <span className="sd-section-num">{nums.custom[c.id]}</span>
+          <span className="sd-section-title">{c.title}</span>
+        </div>
+        <div className="sd-p">
+          <SowRichText text={c.body} />
+        </div>
+      </div>
+    ));
   const sym = CURRENCY_SYMBOL[sow.currency ?? 'BDT'] ?? sow.currency ?? '';
   const ref = sow.sow_number ?? `v${sow.version}`;
 
@@ -174,9 +187,11 @@ export default function SowDocument({
           </table>
         </div>
 
+        {customBlock('parties')}
+
         <div className="sd-section" id="sec-scope">
           <div className="sd-section-head">
-            <span className="sd-section-num">01</span>
+            <span className="sd-section-num">{nums.builtin.scope}</span>
             <span className="sd-section-title">Scope of Work</span>
           </div>
           {sow.objectives && (
@@ -212,9 +227,11 @@ export default function SowDocument({
           )}
         </div>
 
+        {customBlock('scope')}
+
         <div className="sd-section" id="sec-timeline">
           <div className="sd-section-head">
-            <span className="sd-section-num">02</span>
+            <span className="sd-section-num">{nums.builtin.timeline}</span>
             <span className="sd-section-title">Timeline</span>
           </div>
           {milestoneRows.length > 0 && (
@@ -267,9 +284,11 @@ export default function SowDocument({
           )}
         </div>
 
+        {customBlock('timeline')}
+
         <div className="sd-section" id="sec-payment">
           <div className="sd-section-head">
-            <span className="sd-section-num">03</span>
+            <span className="sd-section-num">{nums.builtin.payment}</span>
             <span className="sd-section-title">Payment Terms</span>
           </div>
           {sow.project_value != null && (
@@ -311,9 +330,11 @@ export default function SowDocument({
           {sow.revision_policy && <p className="sd-p">{sow.revision_policy}</p>}
         </div>
 
+        {customBlock('payment')}
+
         <div className="sd-section" id="sec-terms">
           <div className="sd-section-head">
-            <span className="sd-section-num">04</span>
+            <span className="sd-section-num">{nums.builtin.terms}</span>
             <span className="sd-section-title">Terms &amp; Conditions</span>
           </div>
           {sow.terms && (
@@ -328,21 +349,11 @@ export default function SowDocument({
           )}
         </div>
 
-        {customSections.map((c, i) => (
-          <div className="sd-section" id={`sec-custom-${i + 1}`} key={c.id}>
-            <div className="sd-section-head">
-              <span className="sd-section-num">{sectionNumber(5 + i)}</span>
-              <span className="sd-section-title">{c.title}</span>
-            </div>
-            <div className="sd-p">
-              <SowRichText text={c.body} />
-            </div>
-          </div>
-        ))}
+        {customBlock('terms')}
 
         <div className="sd-section" id="sec-signatures">
           <div className="sd-section-head">
-            <span className="sd-section-num">{sectionNumber(5 + customSections.length)}</span>
+            <span className="sd-section-num">{nums.signatures}</span>
             <span className="sd-section-title">Agreement &amp; Signatures</span>
           </div>
           <div className="sd-sig-grid">

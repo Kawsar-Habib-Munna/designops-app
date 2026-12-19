@@ -617,3 +617,6 @@
 .sow-admin-root .agsig-font span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.5; }
 .sow-admin-root .agsig-font em { font-style: normal; font-size: 10px; color: var(--ink-faint); }
 .sow-admin-root .agsig-font.active { border-color: var(--accent); background: var(--accent-soft); }
+.sow-admin-root .se-custom-place { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 12px; color: var(--ink-faint); }
+.sow-admin-root .se-custom-place select { width: auto; min-width: 180px; }
+.sow-admin-root .se-custom-num { min-width: 78px; }
