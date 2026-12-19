@@ -56,7 +56,7 @@
 .pm-root .pm-table thead th:first-child { z-index: 3; }
 .pm-root .pm-table th:last-child, .pm-root .pm-table td:last-child { padding-right: 28px; }
 
-.pm-root .pm-name { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 14px; font-weight: 700; color: var(--ink); text-decoration: none; }
+.pm-root .pm-name { display: block; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; color: var(--ink); text-decoration: none; }
 .pm-root .pm-name:hover { color: var(--accent); }
 .pm-root .pm-meta { margin-top: 4px; overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--ink-faint); }
 .pm-root .pm-muted { color: var(--ink-faint); }

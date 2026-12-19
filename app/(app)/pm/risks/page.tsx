@@ -31,6 +31,51 @@ const STATUS: { key: RiskStatus; label: string }[] = [
 const PROB = ['Rare', 'Unlikely', 'Possible', 'Likely', 'Almost certain'];
 const IMPACT = ['Minor', 'Moderate', 'Serious', 'Major', 'Severe'];
 type View = 'live' | 'all' | 'closed';
+type Flag = '' | 'late' | 'occurred';
+
+const ICONS = {
+  layers: '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+};
+function Icon({ name, size = 16 }: { name: keyof typeof ICONS; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+}
+
+// one headline number: the same card as the stat cards on the Projects page and the Control Center
+function Stat({ id, tone, icon, value, label, share, foot, active, onClick }: { id: string; tone: string; icon: keyof typeof ICONS; value: number | undefined; label: string; share: number; foot: string; active: boolean; onClick: () => void }) {
+  const pct = Math.max(0, Math.min(1, share));
+  return (
+    <button type="button" className={`pj-stat tone-${tone}${active ? ' is-selected' : ''}`} onClick={onClick} aria-pressed={active} aria-label={`Show ${label}`}>
+      <span className="pj-stat-top">
+        <span className="pj-stat-icon"><Icon name={icon} size={17} /></span>
+        <span className="pj-stat-go" aria-hidden="true"><Icon name="arrow" size={13} /></span>
+      </span>
+      <span className="pj-stat-main">
+        <span className="pj-stat-text">
+          <b className="tabular">{value === undefined ? '—' : value}</b>
+          <span>{label}</span>
+        </span>
+        <span className="pj-stat-ring" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <defs>
+              <linearGradient id={`rk-grad-${id}`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" style={{ stopColor: 'var(--tone)' }} />
+                <stop offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--tone) 55%, #ffffff)' }} />
+              </linearGradient>
+            </defs>
+            <circle cx={24} cy={24} r={20} fill="none" stroke="color-mix(in srgb, var(--tone) 12%, var(--surface))" strokeWidth={3.5} />
+            {pct > 0 && <circle cx={24} cy={24} r={20} fill="none" stroke={`url(#rk-grad-${id})`} strokeWidth={3.5} strokeLinecap="round" strokeDasharray={125.66} strokeDashoffset={125.66 - pct * 125.66} transform="rotate(-90 24 24)" />}
+          </svg>
+          <span className="pj-stat-ring-pct tabular">{Math.round(pct * 100)}%</span>
+        </span>
+      </span>
+      <span className="pj-stat-foot"><i />{foot}</span>
+    </button>
+  );
+}
 const EMPTY: RiskInput = { project_id: '', title: '', description: '', probability: 3, impact: 3, status: 'open', owner_id: '', mitigation: '', due_date: '' };
 
 export default function RisksPage() {
@@ -48,6 +93,7 @@ export default function RisksPage() {
   const [project, setProject] = useState('all');
   const [level, setLevel] = useState<'all' | RiskLevel>('all');
   const [q, setQ] = useState('');
+  const [flag, setFlag] = useState<Flag>('');
   const [form, setForm] = useState<{ id: string | null; v: RiskInput } | null>(null);
 
   const load = useCallback(async () => {
@@ -79,9 +125,18 @@ export default function RisksPage() {
         (view === 'all' || (view === 'closed' ? r.status === 'closed' : r.status !== 'closed')) &&
         (project === 'all' || r.project_id === project) &&
         (level === 'all' || levelOf(scoreOf(r.probability, r.impact)) === level) &&
+        (flag === '' || (flag === 'late' ? isLate(r, today) : r.status === 'occurred')) &&
         (!needle || `${r.title} ${r.project ?? ''} ${r.owner ?? ''}`.toLowerCase().includes(needle)),
     );
-  }, [risks, view, project, level, q]);
+  }, [risks, view, project, level, flag, q, today]);
+
+  const pick = (v: View, l: 'all' | RiskLevel, f: Flag) => {
+    setView(v);
+    setLevel(l);
+    setFlag(f);
+  };
+  const ofLive = (n: number) => (sum.live > 0 ? n / sum.live : 0);
+  const none = (n: number | undefined, text: string) => (n ? text : 'None right now');
 
   const run = async (fn: () => Promise<{ error: string | null }>, after?: () => void) => {
     setBusy(true);
@@ -124,7 +179,7 @@ export default function RisksPage() {
       <main className="content">
         <div className="pj-head">
           <div>
-            <h1 className="page-title">Risk register <span className="pm-beta">Beta · admins only</span></h1>
+            <h1 className="page-title">Risk register</h1>
             <p className="page-sub">What could go wrong on each project, how likely and how bad, and who is handling it.</p>
           </div>
           <div className="rk-actions">
@@ -143,11 +198,11 @@ export default function RisksPage() {
         )}
 
         <div className="pj-stats rk-stats">
-          <div className="pj-stat"><div className="pj-stat-label">Live risks</div><div className="pj-stat-value">{sum.live}</div></div>
-          <div className="pj-stat tone-red"><div className="pj-stat-label">Critical</div><div className="pj-stat-value">{sum.critical}</div></div>
-          <div className="pj-stat tone-amber"><div className="pj-stat-label">High</div><div className="pj-stat-value">{sum.high}</div></div>
-          <div className="pj-stat tone-red"><div className="pj-stat-label">Handling is late</div><div className="pj-stat-value">{sum.late}</div></div>
-          <div className="pj-stat"><div className="pj-stat-label">Happened</div><div className="pj-stat-value">{sum.occurred}</div></div>
+          <Stat id="live" tone="accent" icon="layers" value={loading ? undefined : sum.live} label="Live risks" share={risks.length > 0 ? sum.live / risks.length : 0} foot={`${sum.live} of ${risks.length} logged`} active={view === 'live' && level === 'all' && flag === ''} onClick={() => pick('live', 'all', '')} />
+          <Stat id="critical" tone="red" icon="alert" value={loading ? undefined : sum.critical} label="Critical" share={ofLive(sum.critical)} foot={none(sum.critical, `${Math.round(ofLive(sum.critical) * 100)}% of live risks`)} active={level === 'critical'} onClick={() => pick('live', 'critical', '')} />
+          <Stat id="high" tone="amber" icon="alert" value={loading ? undefined : sum.high} label="High" share={ofLive(sum.high)} foot={none(sum.high, `${Math.round(ofLive(sum.high) * 100)}% of live risks`)} active={level === 'high'} onClick={() => pick('live', 'high', '')} />
+          <Stat id="late" tone="blue" icon="clock" value={loading ? undefined : sum.late} label="Handling is late" share={ofLive(sum.late)} foot={none(sum.late, 'Handle-by date has passed')} active={flag === 'late'} onClick={() => pick('live', 'all', 'late')} />
+          <Stat id="happened" tone="grey" icon="bolt" value={loading ? undefined : sum.occurred} label="Happened" share={risks.length > 0 ? sum.occurred / risks.length : 0} foot={none(sum.occurred, 'Risks that came true')} active={flag === 'occurred'} onClick={() => pick('all', 'all', 'occurred')} />
         </div>
 
         {form && (

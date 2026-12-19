@@ -1,9 +1,6 @@
 /* Workload and time. Header, cards, tabs, table, pills and buttons come from projects.css / pm.css; this adds only what is new. */
 .pm-root .wl-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .pm-root .wl-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pm-root .wl-stats .pj-stat { padding: 18px 20px; }
-.pm-root .wl-stats .pj-stat-label { font-size: 12px; color: var(--ink-faint); }
-.pm-root .wl-stats .pj-stat-value { margin-top: 6px; font-size: 24px; font-weight: 800; color: var(--ink); }
 .pm-root .wl-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 16px; }
 .pm-root .wl-week { display: flex; align-items: center; gap: 10px; font-size: 13px; font-weight: 600; color: var(--ink); }
 .pm-root .wl-week .btn { padding: 6px 12px; }

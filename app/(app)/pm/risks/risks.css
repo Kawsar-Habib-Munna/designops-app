@@ -1,9 +1,6 @@
 /* Risk register. Header, cards, tabs, pills, buttons and panels come from projects.css / pm.css; this adds only what is new. */
 .pm-root .rk-actions { display: flex; flex-wrap: wrap; gap: 10px; }
 .pm-root .rk-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
-.pm-root .rk-stats .pj-stat { padding: 18px 20px; }
-.pm-root .rk-stats .pj-stat-label { font-size: 12px; color: var(--ink-faint); }
-.pm-root .rk-stats .pj-stat-value { margin-top: 6px; font-size: 24px; font-weight: 800; color: var(--ink); }
 .pm-root .bad { color: var(--danger); font-weight: 700; }
 .pm-root .rk-high { background: color-mix(in srgb, var(--warning, #f5a524) 22%, var(--surface)); }
 

@@ -134,6 +134,41 @@
 .kanban-root .saved-views{margin-left:auto;flex-shrink:0;}
 
 /* ---- board ---- */
+/* project switcher */
+.kanban-root .projbar{display:flex;align-items:center;gap:8px;padding:10px 20px;border-bottom:1px solid var(--border);background:var(--surface);flex-shrink:0;overflow-x:auto;}
+.kanban-root .proj-chip{display:inline-flex;align-items:center;gap:8px;flex-shrink:0;max-width:220px;padding:6px 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);font:inherit;font-size:12px;font-weight:500;color:var(--ink-soft);cursor:pointer;transition:border-color .15s ease,background .15s ease,color .15s ease;}
+.kanban-root .proj-chip:hover{border-color:var(--ink-faint);}
+.kanban-root .proj-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;}
+.kanban-root .proj-chip.empty:not(.on){opacity:.55;}
+.kanban-root .proj-chip em{font-style:normal;font-size:11px;font-weight:600;padding:1px 7px;border-radius:999px;background:var(--surface-muted);color:var(--ink-soft);}
+.kanban-root .proj-chip.on em{background:rgba(255,255,255,.22);color:#fff;}
+.kanban-root .pc-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.kanban-root .pc-dot{width:8px;height:8px;border-radius:999px;flex-shrink:0;}
+.kanban-root .pc-late{width:6px;height:6px;border-radius:999px;background:var(--danger);flex-shrink:0;}
+.kanban-root .projsum{display:flex;align-items:center;flex-wrap:wrap;gap:12px 28px;padding:12px 20px;border-bottom:1px solid var(--border);background:var(--surface-muted);flex-shrink:0;}
+.kanban-root .ps-name{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:var(--ink);}
+.kanban-root .ps-stats{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:12px;color:var(--ink-faint);}
+.kanban-root .ps-stats b{margin-right:4px;font-size:13px;font-weight:600;color:var(--ink);}
+.kanban-root .ps-stats .bad,.kanban-root .ps-stats .bad b{color:var(--danger);}
+.kanban-root .ps-progress{display:flex;align-items:center;gap:10px;min-width:150px;}
+.kanban-root .ps-track{flex:1;height:4px;border-radius:999px;background:var(--border);overflow:hidden;}
+.kanban-root .ps-track span{display:block;height:100%;border-radius:999px;background:var(--positive);}
+.kanban-root .ps-progress b{font-size:12px;font-weight:600;color:var(--ink-soft);}
+.kanban-root .ps-actions{display:flex;gap:8px;margin-left:auto;}
+.kanban-root a.filter-chip{text-decoration:none;display:inline-flex;align-items:center;gap:5px;}
+/* edit the board columns (admins): the right-hand drawer */
+.kanban-root .link-btn{border:0;background:none;padding:0;font:inherit;font-size:12px;font-weight:600;color:var(--accent);cursor:pointer;}
+.kanban-root .colmgr-help{margin:0 0 16px;}
+.kanban-root .colmgr-note{margin-bottom:16px;padding:10px 12px;border-radius:10px;background:var(--surface-muted);font-size:12px;line-height:1.5;color:var(--ink-soft);}
+.kanban-root .colmgr-list{display:flex;flex-direction:column;gap:8px;}
+.kanban-root .colmgr-row{display:flex;align-items:center;gap:8px;}
+.kanban-root .colmgr-row input[type='color']{width:32px;height:32px;padding:2px;border:1px solid var(--border);border-radius:8px;background:var(--surface);cursor:pointer;flex-shrink:0;}
+.kanban-root .colmgr-row input[type='text']{flex:1;min-width:0;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit;font-size:13px;}
+.kanban-root .colmgr-count{width:54px;font-size:11px;color:var(--ink-faint);text-align:right;flex-shrink:0;}
+.kanban-root .colmgr-row .card-action-btn{border:1px solid var(--border);background:var(--surface);flex-shrink:0;width:28px;height:28px;border-radius:8px;}
+.kanban-root .colmgr-row .card-action-btn:disabled{opacity:.35;cursor:default;}
+.kanban-root .colmgr-more{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
+.kanban-root .colmgr-foot{display:flex;justify-content:flex-end;gap:8px;padding:14px 18px;border-top:1px solid var(--border-soft);flex-shrink:0;}
 .kanban-root .board-wrap{flex:1;overflow-x:auto;overflow-y:hidden;padding:16px 20px;}
 .kanban-root .board-track{display:flex;gap:14px;height:100%;min-width:max-content;}
 .kanban-root .column{width:270px;flex-shrink:0;display:flex;flex-direction:column;background:var(--surface-muted);border:1px solid var(--border-soft);border-radius:var(--radius-md);height:100%;transition:background .15s ease,border-color .15s ease;}

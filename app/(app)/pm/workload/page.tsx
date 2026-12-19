@@ -18,6 +18,52 @@ import { RULES, addDays, buildWorkload, hoursText, weekDays, weekStartOf, type L
 import { deleteTime, fetchWorkload, logTime, taskTitles, type WorkloadData } from '@/lib/pm/workloadData';
 
 type Tab = 'workload' | 'time';
+type Focus = 'all' | 'over' | 'busy' | 'overdue' | 'logged';
+
+const ICONS = {
+  users: '<path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/>',
+  alert: '<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  bolt: '<path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/>',
+  checklist: '<path d="M9 6h11"/><path d="M9 12h11"/><path d="M9 18h11"/><path d="M4 6l1 1 2-2"/><path d="M4 12l1 1 2-2"/><path d="M4 18l1 1 2-2"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
+};
+function Icon({ name, size = 16 }: { name: keyof typeof ICONS; size?: number }) {
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+}
+
+// one headline number: the same card as the stat cards on the Projects page and the Control Center
+function Stat({ id, tone, icon, value, label, share, foot, active, onClick }: { id: string; tone: string; icon: keyof typeof ICONS; value: string | number | undefined; label: string; share: number; foot: string; active: boolean; onClick: () => void }) {
+  const pct = Math.max(0, Math.min(1, share));
+  return (
+    <button type="button" className={`pj-stat tone-${tone}${active ? ' is-selected' : ''}`} onClick={onClick} aria-pressed={active} aria-label={`Show ${label}`}>
+      <span className="pj-stat-top">
+        <span className="pj-stat-icon"><Icon name={icon} size={17} /></span>
+        <span className="pj-stat-go" aria-hidden="true"><Icon name="arrow" size={13} /></span>
+      </span>
+      <span className="pj-stat-main">
+        <span className="pj-stat-text">
+          <b className="tabular">{value === undefined ? '—' : value}</b>
+          <span>{label}</span>
+        </span>
+        <span className="pj-stat-ring" aria-hidden="true">
+          <svg viewBox="0 0 48 48">
+            <defs>
+              <linearGradient id={`wl-grad-${id}`} x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" style={{ stopColor: 'var(--tone)' }} />
+                <stop offset="100%" style={{ stopColor: 'color-mix(in srgb, var(--tone) 55%, #ffffff)' }} />
+              </linearGradient>
+            </defs>
+            <circle cx={24} cy={24} r={20} fill="none" stroke="color-mix(in srgb, var(--tone) 12%, var(--surface))" strokeWidth={3.5} />
+            {pct > 0 && <circle cx={24} cy={24} r={20} fill="none" stroke={`url(#wl-grad-${id})`} strokeWidth={3.5} strokeLinecap="round" strokeDasharray={125.66} strokeDashoffset={125.66 - pct * 125.66} transform="rotate(-90 24 24)" />}
+          </svg>
+          <span className="pj-stat-ring-pct tabular">{Math.round(pct * 100)}%</span>
+        </span>
+      </span>
+      <span className="pj-stat-foot"><i />{foot}</span>
+    </button>
+  );
+}
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const LEVEL: Record<Level, { cls: string; label: string }> = {
   free: { cls: 's-todo', label: 'Free' },
@@ -48,6 +94,7 @@ export default function WorkloadPage() {
   const [mins, setMins] = useState('0');
   const [note, setNote] = useState('');
   const [who, setWho] = useState('all');
+  const [focus, setFocus] = useState<Focus>('all');
 
   const end = addDays(weekStart, 6);
   const load = useCallback(async () => {
@@ -86,6 +133,14 @@ export default function WorkloadPage() {
     }),
     [rows],
   );
+
+  const shownRows = useMemo(
+    () => rows.filter((r) => focus === 'all' || (focus === 'over' ? r.level === 'over' : focus === 'busy' ? r.level === 'busy' : focus === 'overdue' ? r.overdue > 0 : r.loggedMinutes > 0)),
+    [rows, focus],
+  );
+  const people = Math.max(1, totals.people);
+  const share = (n: number) => Math.min(1, n / people);
+  const none = (n: number, text: string) => (n > 0 ? text : 'None right now');
 
   const myTasks = useMemo(() => {
     const all = data?.tasks ?? [];
@@ -137,7 +192,7 @@ export default function WorkloadPage() {
       <main className="content">
         <div className="pj-head">
           <div>
-            <h1 className="page-title">Workload &amp; time <span className="pm-beta">Beta · admins only</span></h1>
+            <h1 className="page-title">Workload &amp; time</h1>
             <p className="page-sub">Who has too much on, who has room, and the time the team has logged, from your real tasks.</p>
           </div>
           <div className="wl-actions">
@@ -149,11 +204,11 @@ export default function WorkloadPage() {
         {(error || data?.error) && <div className="pm-error">{error ?? data?.error}</div>}
 
         <div className="pj-stats wl-stats">
-          <div className="pj-stat"><div className="pj-stat-label">People</div><div className="pj-stat-value">{totals.people}</div></div>
-          <div className="pj-stat tone-red"><div className="pj-stat-label">Overloaded</div><div className="pj-stat-value">{totals.over}</div></div>
-          <div className="pj-stat tone-amber"><div className="pj-stat-label">Busy</div><div className="pj-stat-value">{totals.busy}</div></div>
-          <div className="pj-stat tone-red"><div className="pj-stat-label">Overdue tasks</div><div className="pj-stat-value">{totals.overdue}</div></div>
-          <div className="pj-stat"><div className="pj-stat-label">Logged this week</div><div className="pj-stat-value">{hoursText(totals.logged)}</div></div>
+          <Stat id="people" tone="accent" icon="users" value={loading && !data ? undefined : totals.people} label="People" share={totals.people > 0 ? 1 : 0} foot={`${rows.length - totals.people > 0 ? 'Plus unassigned tasks' : 'In the team'}`} active={focus === 'all'} onClick={() => setFocus('all')} />
+          <Stat id="over" tone="red" icon="alert" value={loading && !data ? undefined : totals.over} label="Overloaded" share={share(totals.over)} foot={none(totals.over, `Over ${Math.round(RULES.overAt * 100)}% of the week`)} active={focus === 'over'} onClick={() => setFocus('over')} />
+          <Stat id="busy" tone="amber" icon="bolt" value={loading && !data ? undefined : totals.busy} label="Busy" share={share(totals.busy)} foot={none(totals.busy, `${Math.round(RULES.busyAt * 100)}% of the week or more`)} active={focus === 'busy'} onClick={() => setFocus('busy')} />
+          <Stat id="overdue" tone="blue" icon="checklist" value={loading && !data ? undefined : totals.overdue} label="Overdue tasks" share={share(rows.filter((r) => r.overdue > 0).length)} foot={none(totals.overdue, `With ${rows.filter((r) => r.overdue > 0).length} ${rows.filter((r) => r.overdue > 0).length === 1 ? 'person' : 'people'}`)} active={focus === 'overdue'} onClick={() => setFocus('overdue')} />
+          <Stat id="logged" tone="grey" icon="clock" value={loading && !data ? undefined : hoursText(totals.logged)} label="Logged this week" share={Math.min(1, totals.logged / (people * RULES.weekHours * 60))} foot={none(totals.logged, 'Of the team\'s weekly capacity')} active={focus === 'logged'} onClick={() => setFocus('logged')} />
         </div>
 
         <div className="wl-bar">
@@ -189,10 +244,10 @@ export default function WorkloadPage() {
                 <tbody>
                   {loading && !data ? (
                     <tr><td colSpan={14} className="wl-empty">Loading…</td></tr>
-                  ) : rows.length === 0 ? (
-                    <tr><td colSpan={14} className="wl-empty">No team members or open tasks yet.</td></tr>
+                  ) : shownRows.length === 0 ? (
+                    <tr><td colSpan={14} className="wl-empty">{rows.length === 0 ? 'No team members or open tasks yet.' : 'Nobody matches this card.'}</td></tr>
                   ) : (
-                    rows.map((r) => {
+                    shownRows.map((r) => {
                       const pct = Math.round(r.load * 100);
                       return (
                         <tr key={r.person?.id ?? 'nobody'}>

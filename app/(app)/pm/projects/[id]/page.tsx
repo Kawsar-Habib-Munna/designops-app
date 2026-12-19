@@ -358,7 +358,7 @@ export default function ProjectPlanPage() {
       <main className="content">
         <div className="pj-head">
           <div>
-            <h1 className="page-title">{project?.name ?? 'Project plan'} <span className="pm-beta">Plan · beta</span></h1>
+            <h1 className="page-title">{project?.name ?? 'Project plan'}</h1>
             <p className="page-sub">
               {project ? `${project.client ?? 'No client'} · ${project.start_date ? formatDate(project.start_date) : 'No start date'} → ${project.due_date ? formatDate(project.due_date) : 'No due date'}` : loading ? 'Loading…' : 'Project not found.'}
             </p>
@@ -409,7 +409,7 @@ export default function ProjectPlanPage() {
             <div className="gt-scroll" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
               <div className="gt-inner" style={{ width: LABEL_W + width }}>
                 <div className="gt-head">
-                  <div className="gt-corner" style={{ width: LABEL_W }}><span>Milestones &amp; tasks</span><span>Duration &amp; dates</span></div>
+                  <div className="gt-corner" style={{ width: LABEL_W }}><span>Milestones &amp; phases</span><span>Duration &amp; dates</span></div>
                   <div className="gt-scale" style={{ width }}>
                     <div className="gt-months">{monthCells.map((m) => <span key={m.left} style={{ left: m.left, width: m.w }}>{m.label}</span>)}</div>
                     <div className={`gt-days${zoom === 'month' ? '' : ' wk'}`}>

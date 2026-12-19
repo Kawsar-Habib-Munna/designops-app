@@ -199,7 +199,7 @@ export default function ControlCenterPage() {
       <main className="content">
         <div className="pj-head">
           <div>
-            <h1 className="page-title">Projects Control Center <span className="pm-beta">Beta · admins only</span></h1>
+            <h1 className="page-title">Projects Control Center</h1>
             <p className="page-sub">Every project, its health and what needs attention, worked out from your real dates, milestones and tasks.</p>
           </div>
           <button type="button" className="btn btn-ghost" onClick={() => void reload()} disabled={loading}>

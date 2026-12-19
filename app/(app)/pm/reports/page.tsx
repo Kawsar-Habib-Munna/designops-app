@@ -16,6 +16,7 @@ import { formatMoney } from '@/lib/currency';
 import { buildPortfolio } from '@/lib/pm/portfolio';
 import { BASE, delivery, effort, financials, toCsv } from '@/lib/pm/reports';
 import { fetchReportData, type ReportData } from '@/lib/pm/reportData';
+import PmStat from '../PmStat';
 
 type Scope = 'running' | 'all';
 const money = (n: number | null) => (n === null ? '–' : formatMoney(n, BASE));
@@ -65,6 +66,10 @@ export default function ReportsPage() {
   const del = useMemo(() => delivery(raw?.milestones ?? [], today), [raw, today]);
   const eff = useMemo(() => effort(rows, raw?.estimates ?? [], raw?.entries ?? []), [rows, raw]);
   const maxDone = Math.max(1, ...del.months.map((m) => m.done));
+  const openMs = (raw?.milestones ?? []).filter((m) => !m.completed_at).length;
+  const budget = fin.totals.budget;
+  const goTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const ready = !(loading && !raw);
 
   if (sessionLoading) return null;
   if (!user) return <SignInScreen />;
@@ -72,7 +77,7 @@ export default function ReportsPage() {
     return (
       <main className="content">
         <section className="pm-panel pm-lock">
-          <h1 className="page-title">Reports</h1>
+          <h1 className="page-title">Insights</h1>
           <p className="page-sub">This page is being tested by admins only. Ask an admin if you need access.</p>
         </section>
       </main>
@@ -90,11 +95,11 @@ export default function ReportsPage() {
       <main className="content">
         <div className="pj-head">
           <div>
-            <h1 className="page-title">Portfolio reports <span className="pm-beta">Beta · admins only</span></h1>
+            <h1 className="page-title">Insights</h1>
             <p className="page-sub">Money, delivery and effort across your projects, from real invoices, milestones, tasks and logged time.</p>
           </div>
           <div className="rp-actions">
-            <Link href="/pm" className="btn btn-ghost">← Control Center</Link>
+            <Link href="/pm" className="btn btn-ghost">← Overview</Link>
             <button type="button" className="btn btn-ghost" onClick={() => void reload()} disabled={loading}>{loading ? 'Loading…' : 'Reload'}</button>
           </div>
         </div>
@@ -109,14 +114,14 @@ export default function ReportsPage() {
         </div>
 
         <div className="pj-stats rp-stats">
-          <div className="pj-stat"><div className="pj-stat-label">Total budget</div><div className="pj-stat-value">{money(fin.totals.budget)}</div></div>
-          <div className="pj-stat"><div className="pj-stat-label">Money received</div><div className="pj-stat-value">{money(fin.totals.paid)}</div></div>
-          <div className="pj-stat tone-amber"><div className="pj-stat-label">Still to receive</div><div className="pj-stat-value">{money(fin.totals.outstanding)}</div></div>
-          <div className="pj-stat"><div className="pj-stat-label">Milestones on time</div><div className="pj-stat-value">{del.onTimePct === null ? '–' : `${del.onTimePct}%`}</div></div>
-          <div className="pj-stat tone-red"><div className="pj-stat-label">Milestones late now</div><div className="pj-stat-value">{del.lateOpen}</div></div>
+          <PmStat id="budget" tone="accent" icon="wallet" value={ready ? money(fin.totals.budget) : undefined} label="Total budget" share={budget > 0 ? 1 : 0} foot={`${fin.totals.projects} ${fin.totals.projects === 1 ? 'project' : 'projects'} counted`} onClick={() => goTo('rp-money')} />
+          <PmStat id="paid" tone="green" icon="coins" value={ready ? money(fin.totals.paid) : undefined} label="Money received" share={budget > 0 ? fin.totals.paid / budget : 0} foot={fin.totals.collectedPct === null ? 'No budget yet' : `${fin.totals.collectedPct}% of the budget`} onClick={() => goTo('rp-money')} />
+          <PmStat id="owed" tone="amber" icon="hourglass" value={ready ? money(fin.totals.outstanding) : undefined} label="Still to receive" share={budget > 0 ? fin.totals.outstanding / budget : 0} foot={fin.totals.outstanding > 0 ? 'Not yet paid' : 'Nothing outstanding'} onClick={() => goTo('rp-money')} />
+          <PmStat id="ontime" tone="blue" icon="check" value={ready ? (del.onTimePct === null ? '–' : `${del.onTimePct}%`) : undefined} label="Milestones on time" share={(del.onTimePct ?? 0) / 100} foot={del.completed > 0 ? `${del.completed} finished in all` : 'None finished yet'} onClick={() => goTo('rp-delivery')} />
+          <PmStat id="late" tone="red" icon="alert" value={ready ? del.lateOpen : undefined} label="Milestones late now" share={openMs > 0 ? del.lateOpen / openMs : 0} foot={del.lateOpen > 0 ? `Of ${openMs} still open` : 'Nothing late'} onClick={() => goTo('rp-delivery')} />
         </div>
 
-        <section className="pm-panel rp-sec">
+        <section className="pm-panel rp-sec" id="rp-money">
           <div className="rp-head">
             <div>
               <h3>Money by project</h3>
@@ -142,13 +147,13 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        <section className="pm-panel rp-sec">
+        <section className="pm-panel rp-sec" id="rp-delivery">
           <div className="rp-head">
             <div>
               <h3>Milestones finished</h3>
               <p className="pm-muted">The last six months, all projects. Dark = finished on or before the due date.</p>
             </div>
-            <div className="rp-total"><b>{del.completed}</b> finished in all</div>
+            <div className="rp-legend"><span><i className="ok" />On time</span><span><i className="late" />Late</span></div>
           </div>
           <div className="rp-chart" role="img" aria-label="Milestones finished per month">
             {del.months.map((m) => (
@@ -164,7 +169,7 @@ export default function ReportsPage() {
           </div>
         </section>
 
-        <section className="pm-panel rp-sec">
+        <section className="pm-panel rp-sec" id="rp-effort">
           <div className="rp-head">
             <div>
               <h3>Effort: estimated against logged hours</h3>

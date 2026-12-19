@@ -124,7 +124,7 @@ export default function TemplatesPage() {
       <main className="content">
         <div className="pj-head">
           <div>
-            <h1 className="page-title">Project templates <span className="pm-beta">Beta · admins only</span></h1>
+            <h1 className="page-title">Project templates</h1>
             <p className="page-sub">Reuse a project&apos;s milestones and tasks. Dates are counted from the start day you pick.</p>
           </div>
           <div className="tp-actions">
