@@ -722,7 +722,7 @@ function PreviewModal({ people, tasks: allTasks, projects, initial, lockPerson, 
           <div className="ht-sheet-person" key={p.id}>
             <h3>{p.full_name}{p.note ? <small> · {p.note}</small> : null}</h3>
             <table>
-              <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
+              <thead><tr><th>SL</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
               <tbody>
                 {mine.map((t, i) => (
                   <tr key={t.id}>

@@ -37,6 +37,7 @@ const ICON_PATHS: Record<string, string> = {
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
   message: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
   chevron: '<path d="m6 9 6 6 6-6"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
   layers: '<path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65"/><path d="m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/>',
 };
 type IconName = keyof typeof ICON_PATHS;
@@ -51,6 +52,7 @@ const NAV_ITEMS: { icon: IconName; label: string; href: string; adminOnly?: bool
   { icon: 'checklist', label: 'To-Do', href: '/todos' },
   { icon: 'calendar', label: 'Calendar', href: '/calendar' },
   { icon: 'users', label: 'Team', href: '/team' },
+  { icon: 'clock', label: 'Shifts', href: '/shifts' },
   { icon: 'building', label: 'Clients', href: '/clients' },
   { icon: 'wallet', label: 'Accounts', href: '/accounts', adminOnly: true },
   { icon: 'bar', label: 'Accountant', href: '/accountant' },
@@ -69,6 +71,7 @@ const PM_GROUP: { icon: IconName; label: string; pages: { icon: IconName; label:
     { icon: 'check', label: 'Flow', href: '/pm/flow' },
     { icon: 'layers', label: 'Tree', href: '/pm/hierarchy' },
     { icon: 'users', label: 'Workload', href: '/pm/workload' },
+    { icon: 'clock', label: 'Schedule', href: '/pm/schedule' },
     { icon: 'bell', label: 'Risks', href: '/pm/risks' },
     { icon: 'file', label: 'Templates', href: '/pm/templates' },
     { icon: 'bar', label: 'Insights', href: '/pm/reports' },

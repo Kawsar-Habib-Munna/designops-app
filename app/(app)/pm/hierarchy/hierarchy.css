@@ -3,7 +3,7 @@
 .pm-root .hy-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 18px 24px; }
 .pm-root .hy-search { flex: 1; min-width: 200px; height: 38px; padding: 0 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); font: inherit; font-size: 13px; }
 .pm-root .hy-empty { padding: 48px 24px; text-align: center; font-size: 14px; color: var(--ink-faint); }
-.pm-root .hy-tree { padding: 4px 32px 20px; overflow-x: auto; }
+.pm-root .hy-tree { margin: 0 24px; padding: 4px 8px 20px; overflow-x: auto; }
 
 .pm-root .hy-row { position: relative; display: flex; align-items: center; gap: 16px; min-width: 1220px; min-height: 64px; padding-right: 20px;  border-bottom: 1px solid var(--border-soft); }
 .pm-root .hy-row.branch { cursor: pointer; }

@@ -73,6 +73,7 @@ const ICON_PATHS: Record<string, string> = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
   menu: '<path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>',
+  reload: '<path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v6h-6"/>',
   import: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 19h16"/>',
   export: '<path d="M12 15V3"/><path d="M7 8l5-5 5 5"/><path d="M4 19h16"/>',
@@ -1448,7 +1449,7 @@ function TasksPageInner() {
             <p className="ht-none">No tasks match the current filter</p>
           ) : (
             <table>
-              <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
+              <thead><tr><th>SL</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
               <tbody>
                 {m.shown.map((task, i) => {
                   const checklist = checklistByTask.get(task.id) ?? [];
@@ -1477,7 +1478,7 @@ function TasksPageInner() {
         <div className="ht-sheet-person" key={h.person.id}>
           <h3>{h.person.full_name}<small> · Hired{h.person.note ? ` · ${h.person.note}` : ''}</small></h3>
           <table>
-            <thead><tr><th>#</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
+            <thead><tr><th>SL</th><th>Task</th><th>Project</th><th>Priority</th><th>Due</th></tr></thead>
             <tbody>
               {h.tasks.map((t, i) => (
                 <tr key={t.id}>
@@ -1698,6 +1699,32 @@ function TasksPageInner() {
         </button>
       </nav>
       </div>
+      {mainTab === 'weekly-tasks' && (
+        <div className="view-card week-card">
+          <div className="week-nav week-nav-inline">
+            <button className="week-nav-btn" onClick={() => setWeekOffset((w) => w - 1)} aria-label="আগের সপ্তাহ">
+              <Icon name="chevron-left" size={16} />
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setWeekOffset(0)}>এই সপ্তাহ</button>
+            <span className="week-range">{formatWeekRange(weekDays[0], weekDays[6])}</span>
+            <button className="week-nav-btn" onClick={() => setWeekOffset((w) => w + 1)} aria-label="পরের সপ্তাহ">
+              <Icon name="chevron-right" size={16} />
+            </button>
+          </div>
+        </div>
+      )}
+      {mainTab === 'weekly-tasks' && (
+        <div className="view-card view-card-right">
+          <div className="scope-toggle">
+            <button className={`scope-btn${weeklyScope === 'mine' ? ' active' : ''}`} onClick={() => setWeeklyScope('mine')}>
+              <Icon name="user" size={13} /> My tasks
+            </button>
+            <button className={`scope-btn${weeklyScope === 'team' ? ' active' : ''}`} onClick={() => setWeeklyScope('team')}>
+              <Icon name="users2" size={13} /> Team tasks
+            </button>
+          </div>
+        </div>
+      )}
       {mainTab === 'list' && (
       <div className="view-card view-card-right">
         <div className="scope-toggle">
@@ -1743,7 +1770,7 @@ function TasksPageInner() {
               </div>
               <div className="header-actions">
                 <button className="btn btn-ghost btn-sm" onClick={handleReload} disabled={reloading}>
-                  <Icon name="refresh" size={13} /> {reloading ? 'রিলোড হচ্ছে…' : 'রিলোড'}
+                  <Icon name="reload" size={13} /> {reloading ? 'রিলোড হচ্ছে…' : 'রিলোড'}
                 </button>
                 <Link className="btn btn-ghost btn-sm" href="/board"><Icon name="layers" size={13} /> বোর্ড ভিউ</Link>
                 {!(mainTab === 'list' && listScope === 'hired') && <button className="btn btn-ghost btn-sm" onClick={() => setShowImport(true)} title="Paste tasks written by ChatGPT or Claude"><Icon name="import" size={13} /> Import from AI</button>}
@@ -2021,14 +2048,14 @@ function TasksPageInner() {
             <div
               ref={teamExportRef}
               className={shareLayout === 'table' ? 'ht-sheet' : undefined}
-              style={{ position: 'fixed', top: 0, left: -99999, width: shareLayout === 'table' ? 794 : 600, maxWidth: 'none', background: '#ffffff', padding: shareLayout === 'table' ? '36px 32px' : 32, boxSizing: 'content-box', fontFamily: SHEET_FONT, color: '#14141A' }}
+              style={{ position: 'fixed', top: 0, left: -99999, width: shareLayout === 'table' ? 794 : 600, maxWidth: 'none', background: '#ffffff', padding: 18, boxSizing: 'content-box', fontFamily: SHEET_FONT, color: '#14141A' }}
             >
               {shareLayout === 'table' ? exportTableContent : exportDocContent}
             </div>
 
             {sharePreviewOpen && (
               <div className="sp-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget) closeSharePreview(); }}>
-                <div className="sp-box" style={shareLayout === 'table' ? { maxWidth: 940 } : undefined} role="dialog" aria-modal="true" aria-label="Share preview">
+                <div className="sp-box" style={{ maxWidth: 836 }} role="dialog" aria-modal="true" aria-label="Share preview">
                   <div className="sp-head">
                     <div className="sp-head-text">
                       <div className="sp-title">Share preview</div>
@@ -2036,6 +2063,7 @@ function TasksPageInner() {
                     </div>
                     <button type="button" className="sp-close" onClick={closeSharePreview} aria-label="Close"><Icon name="close" size={16} /></button>
                   </div>
+                  <div className="sp-layout-row">
                   {hiredData && (
                     <div className="sp-layout" role="group" aria-label="Who is on the sheet">
                       <button type="button" className={shareScope === 'team' ? 'active' : ''} onClick={() => changeShareScope('team')}>Team only</button>
@@ -2046,8 +2074,9 @@ function TasksPageInner() {
                     <button type="button" className={shareLayout === 'cards' ? 'active' : ''} onClick={() => changeShareLayout('cards')}>Cards</button>
                     <button type="button" className={shareLayout === 'table' ? 'active' : ''} onClick={() => changeShareLayout('table')}>Table</button>
                   </div>
+                  </div>
                   <div className="sp-body">
-                    <div className={`sp-sheet${shareLayout === 'table' ? ' ht-sheet' : ''}`} style={shareLayout === 'table' ? { fontFamily: SHEET_FONT, width: 794, maxWidth: 'none', padding: '36px 32px' } : { fontFamily: SHEET_FONT }}>
+                    <div className={`sp-sheet${shareLayout === 'table' ? ' ht-sheet' : ''}`} style={shareLayout === 'table' ? { fontFamily: SHEET_FONT, width: 794, maxWidth: 'none', padding: 18 } : { fontFamily: SHEET_FONT, width: '100%', maxWidth: 'none' }}>
                       {shareLayout === 'table' ? exportTableContent : exportDocContent}
                     </div>
                   </div>
@@ -2067,26 +2096,6 @@ function TasksPageInner() {
 
             {mainTab === 'weekly-tasks' && (
               <div>
-                <div className="week-nav">
-                  <button className="week-nav-btn" onClick={() => setWeekOffset((w) => w - 1)} aria-label="আগের সপ্তাহ">
-                    <Icon name="chevron-left" size={16} />
-                  </button>
-                  <button className="btn btn-ghost btn-sm" onClick={() => setWeekOffset(0)}>এই সপ্তাহ</button>
-                  <span className="week-range">{formatWeekRange(weekDays[0], weekDays[6])}</span>
-                  <button className="week-nav-btn" onClick={() => setWeekOffset((w) => w + 1)} aria-label="পরের সপ্তাহ">
-                    <Icon name="chevron-right" size={16} />
-                  </button>
-                  <div className="toolbar-spacer"></div>
-                  <div className="scope-toggle">
-                    <button className={`scope-btn${weeklyScope === 'mine' ? ' active' : ''}`} onClick={() => setWeeklyScope('mine')}>
-                      <Icon name="user" size={13} /> My tasks
-                    </button>
-                    <button className={`scope-btn${weeklyScope === 'team' ? ' active' : ''}`} onClick={() => setWeeklyScope('team')}>
-                      <Icon name="users2" size={13} /> Team tasks
-                    </button>
-                  </div>
-                </div>
-
                 <div className="week-grid">
                   {weekDays.map((d, i) => {
                     const dateISO = isoDate(d);

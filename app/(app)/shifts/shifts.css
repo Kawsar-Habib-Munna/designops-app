@@ -1,0 +1,173 @@
+/* Shifts. The header, panel, buttons and setup note come from projects.css / pm.css; this adds the week grid. */
+.pm-root .sh-panel { padding: 14px 14px 16px; }
+.pm-root .sh-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+.pm-root .sh-who { position: relative; display: inline-flex; align-items: center; gap: 8px; color: var(--ink-soft); }
+.pm-root .sh-who svg { position: absolute; left: 12px; pointer-events: none; }
+.pm-root .sh-who select { height: 38px; padding: 0 14px 0 38px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; font-size: 13.5px; color: var(--ink); }
+.pm-root .sh-week { display: flex; align-items: center; gap: 10px; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.pm-root .sh-arrow { display: grid; place-items: center; width: 32px; height: 32px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--ink-soft); cursor: pointer; }
+.pm-root .sh-arrow:hover { background: var(--surface-muted); color: var(--ink); }
+.pm-root .sh-now { padding: 6px 12px; }
+
+.pm-root .pm-panel .sh-scroll { margin: 0; }
+.pm-root .sh-table { width: 100%; min-width: 1060px; border-collapse: separate; border-spacing: 0; table-layout: fixed; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+.pm-root .sh-table th, .pm-root .sh-table td { padding: 0; border-right: 1px solid var(--border-soft); border-bottom: 1px solid var(--border-soft); text-align: left; vertical-align: top; background: var(--surface); }
+.pm-root .sh-table th:last-child, .pm-root .sh-table td:last-child { border-right: 0; }
+.pm-root .sh-table thead th { padding: 13px 16px; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--surface-muted); text-transform: none; letter-spacing: 0; }
+.pm-root .sh-table thead th.today { color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface-muted)); }
+.pm-root .sh-table .sh-first { width: 230px; }
+.pm-root .sh-table thead th.sh-heading { line-height: 1.35; }
+.pm-root .sh-person { vertical-align: middle; }
+.pm-root .sh-person-in { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+.pm-root .sh-person-in span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pm-root .sh-person b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.pm-root .sh-person em { font-style: normal; font-size: 12px; color: var(--ink-faint); }
+
+.pm-root .sh-table tbody td { height: 84px; padding: 8px 10px; }
+.pm-root .sh-table tbody td.today { background: color-mix(in srgb, var(--accent) 4%, var(--surface)); }
+.pm-root .sh-table tbody td.off { background: color-mix(in srgb, var(--success, #16a34a) 6%, var(--surface)); }
+.pm-root .sh-cell { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+/* each shift is its own block with its own line colour */
+.pm-root .sh-time { display: block; padding: 1px 0 1px 8px; border-left: 3px solid var(--accent); font-size: 11.5px; font-weight: 700; line-height: 1.3; color: var(--ink); }
+.pm-root .sh-time + .sh-time { margin-top: 5px; }
+.pm-root .sh-time.c1 { border-left-color: #f59e0b; }
+.pm-root .sh-time.c2 { border-left-color: #10b981; }
+.pm-root .sh-time.c3 { border-left-color: #ec4899; }
+.pm-root .sh-cell.has-shift > :not(.sh-time) { padding-left: 11px; }
+.pm-root .sh-task { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ink-soft); }
+.pm-root .sh-task.done { text-decoration: line-through; color: var(--ink-faint); }
+.pm-root .sh-more, .pm-root .sh-none, .pm-root .sh-empty { font-size: 12px; color: var(--ink-faint); }
+.pm-root .sh-off { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: 100%; min-height: 64px; font-size: 13px; color: var(--success, #16a34a); }
+
+.pm-root .sh-table tfoot th, .pm-root .sh-table tfoot td { padding: 12px 14px; border-bottom: 0; background: var(--surface); }
+.pm-root .sh-total { vertical-align: middle; }
+.pm-root .sh-total-in { display: flex; flex-direction: column; gap: 2px; padding: 0 2px; font-size: 13px; font-weight: 500; color: var(--ink-faint); }
+.pm-root .sh-total-in b { font-size: 18px; font-weight: 700; color: var(--ink); }
+.pm-root .sh-day-total { font-size: 13px; font-weight: 700; color: var(--ink); vertical-align: middle; }
+.pm-root .sh-state { padding: 40px 24px !important; text-align: center !important; font-size: 14px; color: var(--ink-faint); }
+
+/* the bar can hold page buttons on the right */
+.pm-root .sh-extra { display: flex; align-items: center; gap: 8px; }
+.pm-root .sh-hit { display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 8px; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer; }
+.pm-root .sh-hit:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.pm-root .sh-hit:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+.pm-root .sh-hit .sh-off { min-height: 64px; }
+
+/* the shift form (Schedule page) */
+.pm-root .sh-overlay { position: fixed; inset: 0; z-index: 300; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(10, 10, 14, 0.5); }
+.pm-root .sh-modal { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 480px; max-height: 100%; overflow-y: auto; padding: 22px 24px 20px; border-radius: 20px; background: var(--surface); box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28); }
+.pm-root .sh-modal-head { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--border-soft); }
+.pm-root .sh-modal-who { flex: 1; min-width: 0; }
+.pm-root .sh-modal-title { font-size: 16px; font-weight: 700; color: var(--ink); }
+.pm-root .sh-modal-sub { margin-top: 2px; font-size: 12.5px; color: var(--ink-faint); }
+.pm-root .sh-close { display: grid; place-items: center; align-self: flex-start; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; font-size: 22px; line-height: 1; color: var(--ink-faint); cursor: pointer; }
+.pm-root .sh-close:hover { background: var(--surface-muted); color: var(--ink); }
+.pm-root .sh-field { display: flex; flex-direction: column; gap: 10px; }
+.pm-root .sh-label { font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.pm-root .sh-label-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.pm-root .sh-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 3px; border-radius: 12px; background: var(--surface-muted); }
+.pm-root .sh-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 10px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.pm-root .sh-seg button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 16, 20, 0.1); }
+.pm-root .sh-seg .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink-faint); }
+.pm-root .sh-seg .dot.work { background: var(--accent); }
+.pm-root .sh-seg .dot.off { background: var(--success, #16a34a); }
+.pm-root .sh-timebox { display: flex; align-items: flex-end; gap: 12px; padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 14px; background: var(--surface-muted); }
+.pm-root .sh-timebox label { flex: 1; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: var(--ink-faint); }
+.pm-root .sh-timebox input { width: 100%; height: 40px; padding: 0 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font: inherit; font-size: 14px; font-weight: 600; color: var(--ink); }
+.pm-root .sh-timebox input:focus, .pm-root .sh-timebox input:focus-visible { outline: none; box-shadow: none; border-color: var(--ink-faint); }
+.pm-root .sh-to { padding-bottom: 10px; color: var(--ink-faint); }
+.pm-root .sh-hours { min-width: 44px; padding-bottom: 10px; text-align: right; font-size: 14px; font-weight: 700; color: var(--ink); }
+.pm-root .sh-note { margin: 0; padding: 14px 16px; border-radius: 12px; background: var(--surface-muted); font-size: 13px; color: var(--ink-soft); }
+.pm-root .sh-quick { display: flex; gap: 6px; }
+.pm-root .sh-quick button { padding: 3px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); font: inherit; font-size: 11.5px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.pm-root .sh-quick button:hover { background: var(--surface-muted); color: var(--ink); }
+.pm-root .sh-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.pm-root .sh-days button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 9px 0; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); font: inherit; color: var(--ink-soft); cursor: pointer; }
+.pm-root .sh-days button:hover { border-color: var(--ink-faint); }
+.pm-root .sh-days button b { font-size: 12.5px; font-weight: 600; }
+.pm-root .sh-days button span { font-size: 11px; color: var(--ink-faint); }
+.pm-root .sh-days button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); color: var(--accent); }
+.pm-root .sh-days button.on span { color: var(--accent); }
+.pm-root .sh-modal .pm-error { margin: 0; }
+.pm-root .sh-modal-foot { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border-soft); }
+.pm-root .sh-summary { flex: 1; font-size: 12.5px; color: var(--ink-faint); }
+
+.pm-root .sh-timebox + .sh-timebox { margin-top: -2px; }
+.pm-root .sh-remove { align-self: flex-end; display: grid; place-items: center; flex: none; width: 30px; height: 40px; border: 0; border-radius: 8px; background: none; font-size: 20px; line-height: 1; color: var(--ink-faint); cursor: pointer; }
+.pm-root .sh-remove:hover { background: var(--surface); color: var(--danger); }
+.pm-root .sh-add { align-self: flex-start; padding: 6px 12px; border: 1px dashed var(--border); border-radius: 10px; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; }
+.pm-root .sh-add:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.pm-root .sh-total-note { font-size: 12px; font-weight: 600; color: var(--ink-soft); }
+
+/* sticky header row and name column: the grid scrolls inside its own frame, so both stay in view */
+.pm-root .pm-panel .sh-scroll { max-height: calc(100vh - 250px); min-height: 320px; overflow: auto; border: 1px solid var(--border); border-radius: 14px; }
+.pm-root .sh-table { border: 0; border-radius: 0; overflow: visible; }
+.pm-root .sh-table thead th { position: sticky; top: 0; z-index: 3; }
+.pm-root .sh-table .sh-first { position: sticky; left: 0; z-index: 2; box-shadow: 1px 0 0 var(--border-soft); }
+.pm-root .sh-table thead th.sh-first { z-index: 4; }
+.pm-root .sh-table thead th { box-shadow: 0 1px 0 var(--border-soft); }
+.pm-root .sh-table thead th.sh-first { box-shadow: 1px 0 0 var(--border-soft), 0 1px 0 var(--border-soft); }
+
+/* scrollbars of the grid: slim, with a gap at both ends of the track so the thumb never touches the corners or the sticky header */
+.pm-root .sh-scroll::-webkit-scrollbar { width: 10px; height: 10px; }
+.pm-root .sh-scroll::-webkit-scrollbar-track { margin: 52px 12px 12px; background: transparent; }
+.pm-root .sh-scroll::-webkit-scrollbar-corner { background: transparent; }
+.pm-root .sh-scroll::-webkit-scrollbar-thumb { background: var(--border); background-clip: padding-box; border: 2px solid transparent; border-radius: 999px; }
+.pm-root .sh-scroll:hover::-webkit-scrollbar-thumb { background: var(--ink-faint); background-clip: padding-box; }
+
+/* the Week / Day switch */
+.pm-root .sh-left { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.pm-root .sh-view { display: inline-flex; gap: 3px; padding: 3px; border-radius: 10px; background: var(--surface-muted); }
+.pm-root .sh-view button { padding: 6px 14px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--ink-soft); cursor: pointer; }
+.pm-root .sh-view button.active { background: var(--surface); color: var(--ink); box-shadow: 0 1px 3px rgba(16, 16, 20, 0.1); }
+
+/* the day view */
+.pm-root .sd-summary { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.pm-root .sd-summary span { padding: 6px 12px; border: 1px solid var(--border-soft); border-radius: 999px; background: var(--surface-muted); font-size: 12.5px; color: var(--ink-soft); }
+.pm-root .sd-summary b { margin-right: 4px; color: var(--ink); }
+/* the 24 hour timeline (one hour = --hw) */
+.pm-root .gt-frame { --hw: 56px; --pw: 240px; overflow: auto; border: 1px solid var(--border); border-radius: 14px; max-height: calc(100vh - 300px); min-height: 260px; }
+.pm-root .gt-board { position: relative; width: calc(var(--pw) + var(--hw) * 24); }
+.pm-root .gt-head { position: sticky; top: 0; z-index: 4; display: flex; background: var(--surface-muted); box-shadow: 0 1px 0 var(--border-soft); }
+.pm-root .gt-corner { position: sticky; left: 0; z-index: 5; flex: none; width: var(--pw); padding: 12px 16px; background: var(--surface-muted); box-shadow: 1px 0 0 var(--border-soft); font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.pm-root .gt-hours { display: flex; flex: none; width: calc(var(--hw) * 24); }
+.pm-root .gt-hours span { flex: none; width: var(--hw); padding: 12px 0 12px 6px; border-left: 1px solid var(--border-soft); font-size: 11.5px; color: var(--ink-faint); }
+.pm-root .gt-row { display: flex; border-top: 1px solid var(--border-soft); }
+.pm-root .gt-row.off { background: color-mix(in srgb, var(--success, #16a34a) 5%, var(--surface)); }
+.pm-root .gt-person { position: sticky; left: 0; z-index: 3; flex: none; display: flex; align-items: center; gap: 12px; width: var(--pw); padding: 14px 16px; background: var(--surface); box-shadow: 1px 0 0 var(--border-soft); }
+.pm-root .gt-row.off .gt-person { background: color-mix(in srgb, var(--success, #16a34a) 5%, var(--surface)); }
+.pm-root .gt-person span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pm-root .gt-person b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.pm-root .gt-person em { font-style: normal; font-size: 12px; color: var(--ink-faint); }
+.pm-root .gt-lane-wrap { flex: none; width: calc(var(--hw) * 24); padding: 12px 0; background-image: repeating-linear-gradient(to right, var(--border-soft) 0, var(--border-soft) 1px, transparent 1px, transparent var(--hw)); }
+.pm-root .gt-lane { position: relative; display: block; width: 100%; height: 36px; margin: 0; padding: 0; border: 0; background: none; font: inherit; text-align: left; color: inherit; }
+.pm-root .gt-lane-hit { cursor: pointer; border-radius: 8px; }
+.pm-root .gt-lane-hit:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
+.pm-root .gt-lane-hit:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+.pm-root .gt-bar { position: absolute; top: 3px; bottom: 3px; display: flex; align-items: center; min-width: 8px; padding: 0 10px; overflow: hidden; border-radius: 8px; background: var(--accent); color: #fff; font-size: 12.5px; white-space: nowrap; }
+.pm-root .gt-bar b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.pm-root .gt-bar.to-next { border-top-right-radius: 2px; border-bottom-right-radius: 2px; }
+.pm-root .gt-bar.from-prev { border-top-left-radius: 2px; border-bottom-left-radius: 2px; }
+.pm-root .gt-off { position: sticky; left: calc(var(--pw) + 12px); display: inline-flex; align-items: center; gap: 6px; height: 100%; padding-left: 12px; font-size: 13px; color: var(--success, #16a34a); }
+.pm-root .gt-now { position: absolute; top: -12px; bottom: -12px; width: 0; border-left: 2px solid var(--danger); pointer-events: none; }
+.pm-root .gt-tasks { margin: 0; padding: 0 12px 0 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.pm-root .gt-tasks li { position: relative; padding-left: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; color: var(--ink-soft); }
+.pm-root .gt-tasks li::before { content: ''; position: absolute; left: 0; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.pm-root .gt-tasks li.done { color: var(--ink-faint); text-decoration: line-through; }
+.pm-root .gt-tasks li.done::before { background: var(--ink-faint); }
+.pm-root .gt-board .sh-state { padding: 40px 24px !important; text-align: center; }
+
+/* Ctrl + drag to add a shift */
+.pm-root .sd-hint { margin-left: auto; padding: 6px 12px !important; border-style: dashed !important; background: none !important; font-size: 12px !important; color: var(--ink-faint) !important; }
+.pm-root .sd-hint kbd { padding: 1px 6px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); font: inherit; font-size: 11px; font-weight: 600; color: var(--ink-soft); }
+.pm-root .gt-lane-hit { touch-action: none; }
+.pm-root .gt-lane.dragging { cursor: ew-resize; user-select: none; }
+.pm-root .gt-bar.ghost { background: color-mix(in srgb, var(--accent) 55%, var(--surface)); border: 2px dashed var(--accent); pointer-events: none; }
+
+/* stretch a shift by its edges */
+.pm-root .gt-bar { overflow: visible; }
+.pm-root .gt-grip { position: absolute; top: 0; bottom: 0; width: 10px; cursor: ew-resize; z-index: 2; touch-action: none; }
+.pm-root .gt-grip.l { left: -4px; }
+.pm-root .gt-grip.r { right: -4px; }
+.pm-root .gt-grip::after { content: ''; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 2px; border-radius: 2px; background: currentColor; opacity: 0; transition: opacity .12s; }
+.pm-root .gt-bar:hover .gt-grip::after, .pm-root .gt-bar.sizing .gt-grip::after { opacity: .55; }

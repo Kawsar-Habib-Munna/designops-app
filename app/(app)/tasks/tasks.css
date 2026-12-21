@@ -889,3 +889,28 @@
   .tasklist-root .is-head{padding:18px;}
   .tasklist-root .is-foot{padding:12px 18px;}
 }
+.tasklist-root .view-card .week-nav-inline{margin:0;flex-wrap:nowrap;white-space:nowrap;}
+.tasklist-root .view-cards .view-card.week-card{order:-1;margin-right:auto;}
+.tasklist-root .view-cards .view-card{padding:2px;border-radius:12px;}
+@media (min-width:761px){
+  .tasklist-root .view-cards .view-card .main-tabs{padding:2px;gap:2px;border-radius:10px;}
+  .tasklist-root .view-cards .view-card .main-tab{padding:6px 12px;border-radius:8px;}
+  .tasklist-root .view-cards .view-card .scope-toggle{padding:2px;gap:2px;border-radius:10px;}
+  .tasklist-root .view-cards .view-card .scope-btn{padding:6px 12px;border-radius:8px;}
+}
+.tasklist-root .view-cards .view-card.week-card{padding:2px 4px;}
+.tasklist-root .sp-layout-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:12px 22px 0;}
+.tasklist-root .sp-layout-row .sp-layout{margin:0;}
+/* preview modal: tighter padding (the white sheet itself is unchanged, it is what gets exported) */
+.tasklist-root .sp-overlay{padding:10px;}
+.tasklist-root .sp-head{padding:12px 16px;}
+.tasklist-root .sp-layout-row{margin:8px 16px 0;}
+.tasklist-root .sp-layout{margin:8px 16px 0;}
+.tasklist-root .sp-layout-row .sp-layout{margin:0;}
+.tasklist-root .sp-body{padding:10px;}
+.tasklist-root .sp-note{padding:8px 16px;}
+.tasklist-root .sp-foot{padding:10px 16px;}
+.tasklist-root .sp-sheet{padding:18px;}
+.tasklist-root .sp-box{max-width:626px;}
+.tasklist-root .sp-overlay{padding:6px;}
+.tasklist-root .sp-body{background:var(--surface);}
