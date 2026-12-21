@@ -25,6 +25,7 @@ import './clients.css';
 import { supabase } from '@/lib/supabaseClient';
 import { useSession } from '@/lib/useSession';
 import { relativeTimeBn, todayISO } from '@/lib/format';
+import { formatMoney } from '@/lib/currency';
 import SignInScreen from '@/app/components/SignInScreen';
 import Avatar from '@/app/components/Avatar';
 import PhoneInput from '@/app/components/PhoneInput';
@@ -90,7 +91,7 @@ const FILTER_OPTIONS = [
 
 type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null; behance_url?: string | null; linkedin_url?: string | null };
 type ManagerOption = { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null };
-type ProjectRow = { id: string; name: string; status: string; budget: number | null; created_at: string };
+type ProjectRow = { id: string; name: string; status: string; budget: number | null; currency?: string | null; created_at: string };
 
 type ClientRow = {
   id: string;
@@ -115,7 +116,9 @@ type ClientRow = {
 };
 
 const CLIENT_SELECT =
-  'id, company_name, primary_contact, contact_email, contact_phone, industry, website, status, priority, account_manager_id, notes, user_id, admin_request, admin_request_at, is_archived, created_at, account_manager:profiles!account_manager_id(id, full_name, avatar_color, avatar_url), client_requirements(project_name, updated_at), projects(id, name, status, budget, created_at)';
+  'id, company_name, primary_contact, contact_email, contact_phone, industry, website, status, priority, account_manager_id, notes, user_id, admin_request, admin_request_at, is_archived, created_at, account_manager:profiles!account_manager_id(id, full_name, avatar_color, avatar_url), client_requirements(project_name, updated_at), projects(id, name, status, budget, currency, created_at)';
+// the same select for a database that has no projects.currency column yet
+const CLIENT_SELECT_NO_CURRENCY = CLIENT_SELECT.replace('budget, currency, created_at', 'budget, created_at');
 
 function toOne<T>(v: T | T[] | null | undefined): T | null {
   if (!v) return null;
@@ -142,6 +145,17 @@ function projectState(c: ClientRow): 'none' | 'active' | 'completed' {
 
 function dealValue(c: ClientRow): number {
   return (c.projects ?? []).reduce((sum, p) => sum + (p.budget ?? 0), 0);
+}
+
+// the value written with each project's own currency: "$1,350", or "$1,350 + ৳40,000" when one client has projects in different currencies
+function dealValueText(c: ClientRow): string {
+  const totals = new Map<string, number>();
+  for (const p of c.projects ?? []) {
+    if (!p.budget) continue;
+    const code = p.currency || 'BDT';
+    totals.set(code, (totals.get(code) ?? 0) + p.budget);
+  }
+  return [...totals.entries()].map(([code, amount]) => formatMoney(amount, code)).join(' + ');
 }
 
 function lastActivity(c: ClientRow): string {
@@ -214,15 +228,22 @@ export default function ClientsListPage() {
     if (!user) return;
 
     async function run() {
-      const [clientsRes, profileRes, managersRes, invoicesRes] = await Promise.all([
+      const [firstClientsRes, profileRes, managersRes, invoicesRes] = await Promise.all([
         supabase.from('clients').select(CLIENT_SELECT).order('created_at', { ascending: false }),
         supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url').eq('id', user!.id).single(),
         supabase.from('profiles').select('id, full_name, avatar_color, avatar_url').order('full_name'),
         supabase.from('invoices').select('client_id, due_date').eq('status', 'pending'),
       ]);
 
-      if (clientsRes.error) setError(clientsRes.error.message);
-      setClients((clientsRes.data as unknown as ClientRow[]) ?? []);
+      let clientsData: unknown = firstClientsRes.data;
+      let clientsError = firstClientsRes.error;
+      if (clientsError && /currency/i.test(clientsError.message)) {
+        const retry = await supabase.from('clients').select(CLIENT_SELECT_NO_CURRENCY).order('created_at', { ascending: false });
+        clientsData = retry.data;
+        clientsError = retry.error;
+      }
+      if (clientsError) setError(clientsError.message);
+      setClients((clientsData as ClientRow[] | null) ?? []);
       if (profileRes.data) setProfile(profileRes.data as ProfileRow);
       setManagers((managersRes.data as ManagerOption[]) ?? []);
 
@@ -481,7 +502,7 @@ export default function ClientsListPage() {
     const header = ['Company', 'Contact', 'Email', 'Phone', 'Status', 'Manager', 'Project Value', 'Added'];
     const rows = filteredSorted.map((c) => {
       const manager = toOne(c.account_manager);
-      return [c.company_name, c.primary_contact ?? '', c.contact_email ?? '', c.contact_phone ?? '', displayStatus(c).label, manager?.full_name ?? '', String(dealValue(c)), c.created_at.slice(0, 10)];
+      return [c.company_name, c.primary_contact ?? '', c.contact_email ?? '', c.contact_phone ?? '', displayStatus(c).label, manager?.full_name ?? '', dealValueText(c), c.created_at.slice(0, 10)];
     });
     const csv = [header, ...rows].map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -901,7 +922,7 @@ export default function ClientsListPage() {
                               <span className={`status-pill ${meta.cls}`}>{meta.label}</span>
                               {attention && <span className="attention-label">{attention}</span>}
                             </td>
-                            <td>{value > 0 ? <span className="value-cell tabular">৳{value.toLocaleString('en-US')}</span> : <span className="value-cell notset">Not set</span>}</td>
+                            <td>{value > 0 ? <span className="value-cell tabular">{dealValueText(c)}</span> : <span className="value-cell notset">Not set</span>}</td>
                             <td>{manager ? <div className="manager-cell"><Avatar person={manager} size={22} fontSize={9} />{manager.full_name}</div> : <span className="manager-unassigned">Unassigned</span>}</td>
                             <td className="edit-cell">
                               <Link href={`/clients/${c.id}?edit=1`} className="cl-edit-btn" onClick={(e) => e.stopPropagation()}>
@@ -950,7 +971,7 @@ export default function ClientsListPage() {
                           <div className="cl-card-two">
                             <div className="cl-card-block">
                               <span className="cl-card-cap">Project value</span>
-                              <div className={`cl-card-value tabular${value > 0 ? '' : ' notset'}`}>{value > 0 ? `৳${value.toLocaleString('en-US')}` : 'Not set'}</div>
+                              <div className={`cl-card-value tabular${value > 0 ? '' : ' notset'}`}>{value > 0 ? dealValueText(c) : 'Not set'}</div>
                             </div>
                             <div className="cl-card-block">
                               <span className="cl-card-cap">Manager</span>
@@ -1007,7 +1028,7 @@ export default function ClientsListPage() {
                         <div className="mclient-project">{proj ? proj.name : 'No project yet'}</div>
                         <div className="mclient-meta-row">
                           <span>Value</span>
-                          {value > 0 ? <span className="tabular" style={{ color: 'var(--ink)', fontWeight: 600 }}>৳{value.toLocaleString('en-US')}</span> : <span>Not set</span>}
+                          {value > 0 ? <span className="tabular" style={{ color: 'var(--ink)', fontWeight: 600 }}>{dealValueText(c)}</span> : <span>Not set</span>}
                         </div>
                         <div className="mclient-meta-row">
                           <span>Manager</span>

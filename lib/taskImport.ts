@@ -10,6 +10,7 @@
 //   - Pick the images
 //   Priority: high          (optional: low | normal | high | urgent)
 //   Due: 2026-11-10         (optional: YYYY-MM-DD or DD/MM/YYYY)
+//   Project: Typing Website (optional: a project name; it stays for the next tasks until another Project line)
 //
 // A "Member" line starts a new block. A second "Task" line under the same member starts another task for that member.
 
@@ -23,9 +24,10 @@ export type ParsedTask = {
   priority: ParsedPriority | null;
   dueDate: string | null; // YYYY-MM-DD
   hours: number | null; // estimated hours
+  project: string; // the project name as written ('' when none)
 };
 
-type Field = 'member' | 'title' | 'description' | 'todo' | 'priority' | 'due' | 'hours';
+type Field = 'member' | 'title' | 'description' | 'todo' | 'priority' | 'due' | 'hours' | 'project';
 
 const LABELS: { field: Field; names: string }[] = [
   { field: 'member', names: 'member\\s*name|member|assignee|assigned\\s*to|team\\s*member|name' },
@@ -34,6 +36,7 @@ const LABELS: { field: Field; names: string }[] = [
   { field: 'todo', names: 'to[\\s-]*dos?|checklist|sub[\\s-]*tasks?|steps' },
   { field: 'priority', names: 'priority' },
   { field: 'due', names: 'due\\s*date|due|deadline' },
+  { field: 'project', names: 'project\\s*name|project' },
   { field: 'hours', names: 'estimated\\s*hours|estimate|est\\.?\\s*hours|hours' },
 ];
 
@@ -85,8 +88,9 @@ export function parseTaskText(text: string): ParsedTask[] {
   let cur: ParsedTask | null = null;
   let mode: Field | null = null;
   let lastMember = '';
+  let lastProject = '';
 
-  const blank = (member: string): ParsedTask => ({ memberName: member, title: '', description: '', todos: [], priority: null, dueDate: null, hours: null });
+  const blank = (member: string): ParsedTask => ({ memberName: member, title: '', description: '', todos: [], priority: null, dueDate: null, hours: null, project: lastProject });
   const finish = () => {
     if (cur && cur.memberName.trim() && cur.title.trim()) {
       cur.title = cur.title.trim();
@@ -119,6 +123,11 @@ export function parseTaskText(text: string): ParsedTask[] {
         }
         cur.title = value;
         mode = 'title';
+        continue;
+      }
+      if (field === 'project') {
+        lastProject = value;
+        if (cur) cur.project = value;
         continue;
       }
       if (!cur) cur = blank(lastMember);
@@ -155,6 +164,16 @@ export function parseTaskText(text: string): ParsedTask[] {
   }
   finish();
   return tasks;
+}
+
+// Finds the project a written name belongs to: the exact name first, then a name that contains or is contained in one project's name.
+export function matchProject<T extends { id: string; name: string }>(name: string, projects: T[]): T | null {
+  const n = norm(name);
+  if (!n) return null;
+  const exact = projects.filter((p) => norm(p.name) === n);
+  if (exact.length === 1) return exact[0];
+  const loose = projects.filter((p) => norm(p.name).includes(n) || n.includes(norm(p.name)));
+  return loose.length === 1 ? loose[0] : null;
 }
 
 function norm(s: string): string {

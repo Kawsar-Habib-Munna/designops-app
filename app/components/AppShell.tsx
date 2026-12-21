@@ -13,6 +13,7 @@ import { useUnreadCount } from '@/lib/useUnreadCount';
 import { shellRouteFor } from '@/lib/appShellRoutes';
 import SignInScreen from './SignInScreen';
 import ProfileMenu from './ProfileMenu';
+import SelectMenu from './SelectMenu';
 import { AppShellContext, type ShellProfile } from './appShellContext';
 
 const ICON_PATHS: Record<string, string> = {
@@ -141,6 +142,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
   return (
     <AppShellContext.Provider value={ctx}>
       <div className={`${route.root}${dark ? ' dark' : ''}`}>
+        <SelectMenu />
         <div className="shell">
           <div className={`mobile-backdrop${mobileNavOpen ? ' open' : ''}`} onClick={() => setMobileNavOpen(false)}></div>
           <aside className={`sidebar${mobileNavOpen ? ' open' : ''}`} aria-label="প্রধান নেভিগেশন">

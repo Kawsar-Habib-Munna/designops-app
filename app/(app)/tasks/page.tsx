@@ -20,7 +20,7 @@ import { useSession } from '@/lib/useSession';
 import { relativeTimeBn, todayISO } from '@/lib/format';
 import { STATUS_META, PRIORITY_META, type TaskStatus, type TaskPriority } from '@/lib/taskMeta';
 import { sendNotifications } from '@/lib/notify';
-import { parseTaskText, matchMember } from '@/lib/taskImport';
+import { parseTaskText, matchMember, matchProject } from '@/lib/taskImport';
 import SignInScreen from '@/app/components/SignInScreen';
 import Avatar from '@/app/components/Avatar';
 import MilestoneSelect from '@/app/components/MilestoneSelect';
@@ -98,6 +98,8 @@ const ICON_PATHS: Record<string, string> = {
   trash: '<path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>',
   users2: '<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
   user: '<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16v4"/><path d="M17 18h4"/>',
   edit: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
 };
 
@@ -320,6 +322,7 @@ function TasksPageInner() {
   const [importMemberFor, setImportMemberFor] = useState<Record<number, string>>({});
   const [importSkip, setImportSkip] = useState<Record<number, boolean>>({});
   const [importProjectId, setImportProjectId] = useState('');
+  const [importProjectFor, setImportProjectFor] = useState<Record<number, string>>({});
   const [importing, setImporting] = useState(false);
   const [importPromptCopied, setImportPromptCopied] = useState(false);
   const [newChecklist, setNewChecklist] = useState<string[]>(['']);
@@ -589,9 +592,12 @@ function TasksPageInner() {
     return parseTaskText(importText).map((t, i) => {
       const auto = matchMember(t.memberName, assigneeOptions);
       const memberId = importMemberFor[i] !== undefined ? importMemberFor[i] : auto?.id ?? '';
-      return { ...t, index: i, memberId, autoMatched: !!auto };
+      // a project chosen on the task wins, then the "Project:" line of the text, then the default project
+      const written = matchProject(t.project, projectOptions);
+      const projectId = importProjectFor[i] !== undefined ? importProjectFor[i] : written?.id ?? importProjectId;
+      return { ...t, index: i, memberId, autoMatched: !!auto, projectId };
     });
-  }, [importText, importMemberFor, assigneeOptions]);
+  }, [importText, importMemberFor, importProjectFor, importProjectId, assigneeOptions, projectOptions]);
   const importReady = importRows.filter((r) => !importSkip[r.index] && r.memberId);
 
   const hiredOnSheet = useMemo(() => {
@@ -1219,6 +1225,7 @@ function TasksPageInner() {
     setImportMemberFor({});
     setImportSkip({});
     setImportProjectId('');
+    setImportProjectFor({});
   }
 
   // the instruction to give ChatGPT / Claude: it lists the real team names and the exact format the importer reads
@@ -1237,6 +1244,7 @@ function TasksPageInner() {
       'Priority: <low | normal | high | urgent>   (optional)',
       'Due: <YYYY-MM-DD>   (optional)',
       'Hours: <estimated hours as a number, e.g. 4>   (optional)',
+      ...(projectOptions.length > 0 ? ['Project: <one project name from this list: ' + projectOptions.map((p) => p.name).join(', ') + '>   (optional)'] : []),
       '',
       'Here is what I need:',
       '',
@@ -1262,7 +1270,7 @@ function TasksPageInner() {
         .insert({
           title: r.title,
           description: r.description || null,
-          project_id: importProjectId || null,
+          project_id: r.projectId || null,
           assignee_id: r.memberId,
           priority: r.priority ?? 'normal',
           due_date: r.dueDate,
@@ -2280,104 +2288,133 @@ function TasksPageInner() {
         <div className="is-overlay" onMouseDown={(e) => { if (e.target === e.currentTarget && !importing) closeImport(); }}>
           <div className="is-box" role="dialog" aria-modal="true" aria-label="Import tasks from AI">
             <div className="is-head">
-              <div>
+              <span className="is-head-icon"><Icon name="spark" size={20} /></span>
+              <div className="is-head-text">
                 <div className="is-title">Import tasks from AI</div>
-                <div className="is-sub">Paste on the left. The tasks it finds, grouped by member, appear on the right.</div>
+                <div className="is-sub">Paste what ChatGPT or Claude wrote. We sort the tasks by member and project for you.</div>
               </div>
               <button type="button" className="is-close" onClick={closeImport} disabled={importing} aria-label="Close"><Icon name="close" size={16} /></button>
             </div>
 
             <div className="is-main">
               <div className="is-left">
-                <label className="is-label" htmlFor="is-project">Project</label>
-                <select id="is-project" className="is-select" value={importProjectId} onChange={(e) => setImportProjectId(e.target.value)}>
-                  <option value="">No project</option>
-                  {projectOptions.map((p) => (
-                    <option key={p.id} value={p.id}>{p.name}</option>
-                  ))}
-                </select>
-                <div className="is-label-row">
-                  <label className="is-label" htmlFor="is-text">Text from ChatGPT or Claude</label>
-                  <button type="button" className={`is-link${importPromptCopied ? ' done' : ''}`} onClick={copyImportPrompt}>{importPromptCopied ? 'Prompt copied ✓' : 'Copy prompt'}</button>
+                <div className="is-step">
+                  <div className="is-step-head"><span className="is-step-no">1</span><label className="is-label" htmlFor="is-project">Default project</label></div>
+                  <select id="is-project" className="is-select" value={importProjectId} onChange={(e) => setImportProjectId(e.target.value)}>
+                    <option value="">No project</option>
+                    {projectOptions.map((p) => (
+                      <option key={p.id} value={p.id}>{p.name}</option>
+                    ))}
+                  </select>
+                  <div className="is-hint">For tasks with no project of their own. You can change it per task, or write a &ldquo;Project:&rdquo; line in the text.</div>
                 </div>
-                <textarea
-                  id="is-text"
-                  className="is-text"
-                  value={importText}
-                  onChange={(e) => { setImportText(e.target.value); setImportMemberFor({}); setImportSkip({}); }}
-                  placeholder={'Member Name: Kawsar Habib\nTask Title: Design the hero section\nDescription: Make the hero for the new landing page.\nTo-do:\n- Wireframe the layout\n- Pick the images'}
-                />
+
+                <div className="is-step is-step-grow">
+                  <div className="is-step-head">
+                    <span className="is-step-no">2</span>
+                    <label className="is-label" htmlFor="is-text">Paste the text</label>
+                    <button type="button" className={`is-copy${importPromptCopied ? ' done' : ''}`} onClick={copyImportPrompt}>
+                      <Icon name={importPromptCopied ? 'tick' : 'copy'} size={13} />
+                      {importPromptCopied ? 'Prompt copied' : 'Copy prompt'}
+                    </button>
+                  </div>
+                  <textarea
+                    id="is-text"
+                    className="is-text"
+                    value={importText}
+                    onChange={(e) => { setImportText(e.target.value); setImportMemberFor({}); setImportSkip({}); setImportProjectFor({}); }}
+                    placeholder={'Member Name: Kawsar Habib\nTask Title: Design the hero section\nDescription: Make the hero for the new landing page.\nTo-do:\n- Wireframe the layout\n- Pick the images'}
+                  />
+                </div>
               </div>
 
               <div className="is-right">
+                <div className="is-right-head">
+                  <span className="is-right-title">Preview</span>
+                  {importRows.length > 0 && <span className="is-ready tabular"><b>{importReady.length}</b> of {importRows.length} ready</span>}
+                </div>
                 {importRows.length === 0 ? (
                   <div className="is-empty">
                     <span className="is-empty-icon"><Icon name="checklist" size={22} /></span>
-                    <div className="is-empty-title">{importText.trim() ? 'No tasks found yet' : 'Tasks will appear here'}</div>
+                    <div className="is-empty-title">{importText.trim() ? 'No tasks found yet' : 'Your tasks will show up here'}</div>
                     <div className="is-empty-text">{importText.trim() ? 'Each task needs a "Member Name:" line and a "Task Title:" line.' : 'Paste the text on the left to see who gets what.'}</div>
                   </div>
                 ) : (
-                  <>
-                    <div className="is-count"><b className="tabular">{importReady.length}</b> of {importRows.length} tasks ready</div>
-                    <div className="is-groups">
-                      {Object.values(
-                        importRows.reduce<Record<string, typeof importRows>>((acc, r) => {
-                          const key = r.memberId || `name:${r.memberName}`;
-                          (acc[key] ??= []).push(r);
-                          return acc;
-                        }, {})
-                      ).map((group) => {
-                        const first = group[0];
-                        const member = assigneeOptions.find((x) => x.id === first.memberId) ?? null;
-                        return (
-                          <div key={first.memberId || `name:${first.memberName}`} className={`is-group${member ? '' : ' missing'}`}>
-                            <div className="is-group-head">
-                              {member ? <Avatar person={member} size={28} /> : <span className="is-noavatar" aria-hidden="true">?</span>}
-                              <div className="is-group-name">{member ? member.full_name : first.memberName || 'No name'}</div>
-                              {member ? (
-                                <span className="is-group-count tabular">{group.length} task{group.length === 1 ? '' : 's'}</span>
-                              ) : (
-                                <select
-                                  className="is-group-select"
-                                  value=""
-                                  onChange={(e) => {
-                                    const id = e.target.value;
-                                    setImportMemberFor((prev) => {
-                                      const next = { ...prev };
-                                      for (const g of group) next[g.index] = id;
-                                      return next;
-                                    });
-                                  }}
-                                  aria-label={`Choose the member for ${first.memberName}`}
-                                >
-                                  <option value="">Choose member…</option>
-                                  {assigneeOptions.map((x) => (
-                                    <option key={x.id} value={x.id}>{x.full_name}</option>
-                                  ))}
-                                </select>
-                              )}
-                            </div>
-                            {group.map((r) => (
-                              <label key={r.index} className={`is-task${importSkip[r.index] ? ' skipped' : ''}`}>
-                                <input type="checkbox" className="is-check" checked={!importSkip[r.index]} onChange={(e) => setImportSkip((prev) => ({ ...prev, [r.index]: !e.target.checked }))} />
-                                <span className="is-task-main">
-                                  <span className="is-task-title">{r.title}</span>
-                                  <span className="is-task-meta">
-                                    {[r.todos.length > 0 ? `${r.todos.length} to-do${r.todos.length > 1 ? 's' : ''}` : null, r.priority, r.hours ? `${r.hours}h` : null, r.dueDate ? `due ${r.dueDate}` : null].filter(Boolean).join(' · ') || 'No to-dos'}
-                                  </span>
-                                </span>
-                              </label>
-                            ))}
+                  <div className="is-groups">
+                    {Object.values(
+                      importRows.reduce<Record<string, typeof importRows>>((acc, r) => {
+                        const key = r.memberId || `name:${r.memberName}`;
+                        (acc[key] ??= []).push(r);
+                        return acc;
+                      }, {})
+                    ).map((group) => {
+                      const first = group[0];
+                      const member = assigneeOptions.find((x) => x.id === first.memberId) ?? null;
+                      return (
+                        <div key={first.memberId || `name:${first.memberName}`} className={`is-group${member ? '' : ' missing'}`}>
+                          <div className="is-group-head">
+                            {member ? <Avatar person={member} size={30} /> : <span className="is-noavatar" aria-hidden="true">?</span>}
+                            <div className="is-group-name">{member ? member.full_name : first.memberName || 'No name'}</div>
+                            {member ? (
+                              <span className="is-group-count tabular">{group.length} task{group.length === 1 ? '' : 's'}</span>
+                            ) : (
+                              <select
+                                className="is-group-select"
+                                value=""
+                                onChange={(e) => {
+                                  const id = e.target.value;
+                                  setImportMemberFor((prev) => {
+                                    const next = { ...prev };
+                                    for (const g of group) next[g.index] = id;
+                                    return next;
+                                  });
+                                }}
+                                aria-label={`Choose the member for ${first.memberName}`}
+                              >
+                                <option value="">Choose member…</option>
+                                {assigneeOptions.map((x) => (
+                                  <option key={x.id} value={x.id}>{x.full_name}</option>
+                                ))}
+                              </select>
+                            )}
                           </div>
-                        );
-                      })}
-                    </div>
-                  </>
+                          {group.map((r) => (
+                            <label key={r.index} className={`is-task${importSkip[r.index] ? ' skipped' : ''}`}>
+                              <input type="checkbox" className="is-check" checked={!importSkip[r.index]} onChange={(e) => setImportSkip((prev) => ({ ...prev, [r.index]: !e.target.checked }))} />
+                              <span className="is-task-main">
+                                <span className="is-task-title">{r.title}</span>
+                                <span className="is-task-chips">
+                                  {r.priority && <span className={`is-chip p-${r.priority}`}>{r.priority}</span>}
+                                  {r.todos.length > 0 && <span className="is-chip">{r.todos.length} to-do{r.todos.length > 1 ? 's' : ''}</span>}
+                                  {r.hours ? <span className="is-chip">{r.hours}h</span> : null}
+                                  {r.dueDate ? <span className="is-chip">Due {r.dueDate}</span> : null}
+                                  {!r.priority && r.todos.length === 0 && !r.hours && !r.dueDate && <span className="is-chip quiet">No extras</span>}
+                                </span>
+                              </span>
+                              <select
+                                className="is-task-project"
+                                value={r.projectId}
+                                onClick={(e) => e.stopPropagation()}
+                                onChange={(e) => setImportProjectFor((prev) => ({ ...prev, [r.index]: e.target.value }))}
+                                aria-label={`Project for ${r.title}`}
+                              >
+                                <option value="">No project</option>
+                                {projectOptions.map((p) => (
+                                  <option key={p.id} value={p.id}>{p.name}</option>
+                                ))}
+                              </select>
+                            </label>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </div>
 
             <div className="is-foot">
+              <span className="is-foot-note">{importRows.length > 0 && importReady.length < importRows.length ? 'Tasks without a member, or unticked, are skipped.' : ''}</span>
               <button type="button" className="btn btn-ghost btn-sm" onClick={closeImport} disabled={importing}>Cancel</button>
               <button type="button" className="btn btn-accent btn-sm" onClick={handleImportCreate} disabled={importing || importReady.length === 0}>
                 {importing ? 'Creating…' : `Create ${importReady.length} task${importReady.length === 1 ? '' : 's'}`}
