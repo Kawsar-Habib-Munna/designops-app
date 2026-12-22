@@ -914,3 +914,15 @@
 .tasklist-root .sp-box{max-width:626px;}
 .tasklist-root .sp-overlay{padding:6px;}
 .tasklist-root .sp-body{background:var(--surface);}
+
+/* project multi-select (Import from AI) */
+.pms-btn{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:42px;padding:0 14px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;text-align:left;}
+.pms-btn.compact{width:auto;max-width:150px;height:30px;padding:0 8px;border-radius:8px;font-size:12px;flex:none;}
+.pms-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.pms-pop{position:fixed;z-index:1000;max-height:260px;overflow-y:auto;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 10px 30px rgba(16,16,20,.16);}
+.pms-opt{display:flex;align-items:center;gap:10px;width:100%;padding:9px 10px;border:none;border-radius:8px;background:none;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;text-align:left;}
+.pms-opt:hover{background:var(--bg);}
+.pms-opt.on{font-weight:600;}
+.pms-opt.none{font-weight:600;color:var(--ink-soft);}
+.pms-opt.none.on{color:var(--accent);}
+.pms-opt input{width:16px;height:16px;accent-color:var(--accent);flex:none;margin:0;}

@@ -21,6 +21,7 @@ import { relativeTimeBn, todayISO } from '@/lib/format';
 import { STATUS_META, PRIORITY_META, type TaskStatus, type TaskPriority } from '@/lib/taskMeta';
 import { sendNotifications } from '@/lib/notify';
 import { parseTaskText, matchMember, matchProject } from '@/lib/taskImport';
+import ProjectMultiSelect from '@/app/components/ProjectMultiSelect';
 import SignInScreen from '@/app/components/SignInScreen';
 import Avatar from '@/app/components/Avatar';
 import MilestoneSelect from '@/app/components/MilestoneSelect';
@@ -322,8 +323,8 @@ function TasksPageInner() {
   const [importText, setImportText] = useState('');
   const [importMemberFor, setImportMemberFor] = useState<Record<number, string>>({});
   const [importSkip, setImportSkip] = useState<Record<number, boolean>>({});
-  const [importProjectId, setImportProjectId] = useState('');
-  const [importProjectFor, setImportProjectFor] = useState<Record<number, string>>({});
+  const [importProjectIds, setImportProjectIds] = useState<string[]>([]);
+  const [importProjectFor, setImportProjectFor] = useState<Record<number, string[]>>({});
   const [importing, setImporting] = useState(false);
   const [importPromptCopied, setImportPromptCopied] = useState(false);
   const [newChecklist, setNewChecklist] = useState<string[]>(['']);
@@ -595,11 +596,13 @@ function TasksPageInner() {
       const memberId = importMemberFor[i] !== undefined ? importMemberFor[i] : auto?.id ?? '';
       // a project chosen on the task wins, then the "Project:" line of the text, then the default project
       const written = matchProject(t.project, projectOptions);
-      const projectId = importProjectFor[i] !== undefined ? importProjectFor[i] : written?.id ?? importProjectId;
-      return { ...t, index: i, memberId, autoMatched: !!auto, projectId };
+      const projectIds = importProjectFor[i] !== undefined ? importProjectFor[i] : written ? [written.id] : importProjectIds;
+      return { ...t, index: i, memberId, autoMatched: !!auto, projectIds };
     });
-  }, [importText, importMemberFor, importProjectFor, importProjectId, assigneeOptions, projectOptions]);
+  }, [importText, importMemberFor, importProjectFor, importProjectIds, assigneeOptions, projectOptions]);
   const importReady = importRows.filter((r) => !importSkip[r.index] && r.memberId);
+  // a task picked for several projects is created once in each of them
+  const importTotal = importReady.reduce((n, r) => n + Math.max(r.projectIds.length, 1), 0);
 
   const hiredOnSheet = useMemo(() => {
     if (shareScope !== 'both' || !hiredData) return [];
@@ -1225,7 +1228,7 @@ function TasksPageInner() {
     setImportText('');
     setImportMemberFor({});
     setImportSkip({});
-    setImportProjectId('');
+    setImportProjectIds([]);
     setImportProjectFor({});
   }
 
@@ -1265,7 +1268,8 @@ function TasksPageInner() {
     setError(null);
     const createdRows: (Omit<TaskRow, 'commentCount' | 'attachmentCount'> & { commentCount: 0; attachmentCount: 0 })[] = [];
     const checklistEntries: [string, ChecklistItem[]][] = [];
-    for (const r of importReady) {
+    for (const r0 of importReady.flatMap((r) => (r.projectIds.length > 0 ? r.projectIds : ['']).map((pid) => ({ ...r, projectId: pid })))) {
+      const r = r0;
       const { data, error } = await supabase
         .from('tasks')
         .insert({
@@ -1315,7 +1319,7 @@ function TasksPageInner() {
       });
     }
     setImporting(false);
-    if (createdRows.length === importReady.length) closeImport();
+    if (createdRows.length === importTotal) closeImport();
   }
 
   function updateNewChecklistItem(index: number, value: string) {
@@ -2309,13 +2313,8 @@ function TasksPageInner() {
               <div className="is-left">
                 <div className="is-step">
                   <div className="is-step-head"><span className="is-step-no">1</span><label className="is-label" htmlFor="is-project">Default project</label></div>
-                  <select id="is-project" className="is-select" value={importProjectId} onChange={(e) => setImportProjectId(e.target.value)}>
-                    <option value="">No project</option>
-                    {projectOptions.map((p) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
-                  <div className="is-hint">For tasks with no project of their own. You can change it per task, or write a &ldquo;Project:&rdquo; line in the text.</div>
+                  <ProjectMultiSelect className="is-select" options={projectOptions} value={importProjectIds} onChange={setImportProjectIds} label="Default projects" />
+                  <div className="is-hint">Pick one or more. A task goes into every project you tick. You can change it per task, or write a &ldquo;Project:&rdquo; line in the text.</div>
                 </div>
 
                 <div className="is-step is-step-grow">
@@ -2400,18 +2399,14 @@ function TasksPageInner() {
                                   {!r.priority && r.todos.length === 0 && !r.hours && !r.dueDate && <span className="is-chip quiet">No extras</span>}
                                 </span>
                               </span>
-                              <select
+                              <ProjectMultiSelect
+                                compact
                                 className="is-task-project"
-                                value={r.projectId}
-                                onClick={(e) => e.stopPropagation()}
-                                onChange={(e) => setImportProjectFor((prev) => ({ ...prev, [r.index]: e.target.value }))}
-                                aria-label={`Project for ${r.title}`}
-                              >
-                                <option value="">No project</option>
-                                {projectOptions.map((p) => (
-                                  <option key={p.id} value={p.id}>{p.name}</option>
-                                ))}
-                              </select>
+                                options={projectOptions}
+                                value={r.projectIds}
+                                onChange={(ids) => setImportProjectFor((prev) => ({ ...prev, [r.index]: ids }))}
+                                label={`Projects for ${r.title}`}
+                              />
                             </label>
                           ))}
                         </div>
@@ -2426,7 +2421,7 @@ function TasksPageInner() {
               <span className="is-foot-note">{importRows.length > 0 && importReady.length < importRows.length ? 'Tasks without a member, or unticked, are skipped.' : ''}</span>
               <button type="button" className="btn btn-ghost btn-sm" onClick={closeImport} disabled={importing}>Cancel</button>
               <button type="button" className="btn btn-accent btn-sm" onClick={handleImportCreate} disabled={importing || importReady.length === 0}>
-                {importing ? 'Creating…' : `Create ${importReady.length} task${importReady.length === 1 ? '' : 's'}`}
+                {importing ? 'Creating…' : `Create ${importTotal} task${importTotal === 1 ? '' : 's'}`}
               </button>
             </div>
           </div>
