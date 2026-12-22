@@ -21,6 +21,7 @@ type Props = {
   onChanged: () => void; // a task or to-do was changed here
 };
 
+const MS_PAGE_SIZE = 2;
 type Form = { id: string | null; title: string; start: string; end: string; phase: string };
 type Phase = { id: string; title: string; position: number };
 
@@ -36,6 +37,7 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
   const [copied, setCopied] = useState(false);
   // phases (set up under Management > Flow): optional, nothing shows when the phase tables are not there
   const [phases, setPhases] = useState<Phase[]>([]);
+  const [page, setPage] = useState(0);
   const [phaseOf, setPhaseOf] = useState<Map<string, string>>(new Map());
   const [isAdmin, setIsAdmin] = useState(false); // only an admin can finish a whole milestone at once
   const onDataRef = useRef(onData);
@@ -200,7 +202,15 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
           { key: 'none', title: 'Not in a phase', list: milestones.filter((m) => !phases.some((p) => p.id === phaseOf.get(m.id))) },
         ].filter((g) => g.key !== 'none' || g.list.length > 0)
       : [{ key: 'all', title: null, list: milestones }];
-  const order = new Map(groups.flatMap((g) => g.list).map((m, i) => [m.id, i] as const));
+  const flat = groups.flatMap((g) => g.list);
+  const order = new Map(flat.map((m, i) => [m.id, i] as const));
+  // 2 milestones a page; the numbering and the phase order stay the same across pages
+  const pages = Math.max(Math.ceil(flat.length / MS_PAGE_SIZE), 1);
+  const curPage = Math.min(page, pages - 1);
+  const onPage = new Set(flat.slice(curPage * MS_PAGE_SIZE, (curPage + 1) * MS_PAGE_SIZE).map((m) => m.id));
+  const pageGroups = groups
+    .map((g) => ({ ...g, total: g.list.length, list: g.list.filter((m) => onPage.has(m.id)) }))
+    .filter((g) => g.list.length > 0 || (g.total === 0 && curPage === 0));
   const doneCount = milestones.filter((m) => !!m.completed_at).length;
   const free = work.filter((w) => !w.milestone_id);
 
@@ -234,10 +244,10 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
         </div>
       ) : (
         <div className="pms-groups">
-        {groups.map((g) => (
+        {pageGroups.map((g) => (
         <div className="pms-group" key={g.key}>
-        {g.title && <div className="pms-phase"><b>{g.title}</b><span className="tabular">{g.list.length} {g.list.length === 1 ? 'milestone' : 'milestones'}</span></div>}
-        {g.list.length === 0 ? <p className="pms-phase-empty">No milestones in this phase yet.</p> : (
+        {g.title && <div className="pms-phase"><b>{g.title}</b><span className="tabular">{g.total} {g.total === 1 ? 'milestone' : 'milestones'}</span></div>}
+        {g.total === 0 ? <p className="pms-phase-empty">No milestones in this phase yet.</p> : (
         <ol className="pms-list">
           {g.list.map((m) => {
             const i = order.get(m.id) ?? 0;
@@ -322,6 +332,18 @@ export default function ProjectMilestones({ projectId, version, onData, onAddTas
         )}
         </div>
         ))}
+        </div>
+      )}
+      {!loading && flat.length > MS_PAGE_SIZE && (
+        <div className="pdm-pager">
+          <span className="pdm-pager-info tabular">{curPage * MS_PAGE_SIZE + 1}–{Math.min((curPage + 1) * MS_PAGE_SIZE, flat.length)} of {flat.length}</span>
+          <div className="pdm-pager-ctrl">
+            <button type="button" className="pdm-pager-btn" onClick={() => setPage(curPage - 1)} disabled={curPage === 0} aria-label="Previous milestones">‹</button>
+            {Array.from({ length: pages }, (_, i) => (
+              <button type="button" key={i} className={`pdm-pager-btn${i === curPage ? ' active' : ''}`} onClick={() => setPage(i)} aria-label={`Page ${i + 1}`} aria-current={i === curPage ? 'page' : undefined}>{i + 1}</button>
+            ))}
+            <button type="button" className="pdm-pager-btn" onClick={() => setPage(curPage + 1)} disabled={curPage >= pages - 1} aria-label="Next milestones">›</button>
+          </div>
         </div>
       )}
 
