@@ -169,6 +169,7 @@ const PRIORITY_COLOR: Record<string, string> = {
   urgent: "var(--danger)",
 };
 
+const PROJ_PAGE_SIZE = 2;
 const PROJECT_CHIP: Record<string, { cls: string; label: string }> = {
   active: { cls: "chip-progress", label: "চলছে" },
   review: { cls: "chip-review", label: "রিভিউ" },
@@ -325,6 +326,7 @@ export default function DashboardPage() {
   const [workload, setWorkload] = useState<WorkloadEntry[]>([]);
   const [meetings, setMeetings] = useState<MeetingRow[]>([]);
   const [dataLoading, setDataLoading] = useState(true);
+  const [projPage, setProjPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -1191,7 +1193,7 @@ export default function DashboardPage() {
                     ) : projects.length === 0 ? (
                       <p className="mt-empty">No projects yet.</p>
                     ) : (
-                      projects.map((p) => {
+                      projects.slice(Math.min(projPage, Math.max(Math.ceil(projects.length / PROJ_PAGE_SIZE) - 1, 0)) * PROJ_PAGE_SIZE, Math.min(projPage, Math.max(Math.ceil(projects.length / PROJ_PAGE_SIZE) - 1, 0)) * PROJ_PAGE_SIZE + PROJ_PAGE_SIZE).map((p) => {
                         const chip = PROJECT_CHIP[p.status] ?? {
                           cls: "chip-progress",
                           label: p.status,
@@ -1293,6 +1295,22 @@ export default function DashboardPage() {
                       })
                     )}
                   </div>
+                  {!dataLoading && projects.length > PROJ_PAGE_SIZE && (() => {
+                    const pages = Math.ceil(projects.length / PROJ_PAGE_SIZE);
+                    const cur = Math.min(projPage, pages - 1);
+                    return (
+                      <div className="pcard-pager">
+                        <span className="pcard-pager-info">{cur * PROJ_PAGE_SIZE + 1}–{Math.min((cur + 1) * PROJ_PAGE_SIZE, projects.length)} of {projects.length}</span>
+                        <div className="pcard-pager-ctrl">
+                          <button type="button" className="pcard-pager-btn" onClick={() => setProjPage(cur - 1)} disabled={cur === 0} aria-label="Previous projects">‹</button>
+                          {Array.from({ length: pages }, (_, i) => (
+                            <button type="button" key={i} className={`pcard-pager-btn${i === cur ? ' active' : ''}`} onClick={() => setProjPage(i)} aria-label={`Page ${i + 1}`} aria-current={i === cur ? 'page' : undefined}>{i + 1}</button>
+                          ))}
+                          <button type="button" className="pcard-pager-btn" onClick={() => setProjPage(cur + 1)} disabled={cur >= pages - 1} aria-label="Next projects">›</button>
+                        </div>
+                      </div>
+                    );
+                  })()}
                 </section>
 
                 {/* Activity Feed */}
