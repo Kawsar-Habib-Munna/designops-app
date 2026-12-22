@@ -5,7 +5,7 @@
   --warning: #f5a524;
   --warning-soft: #fdf3e1;
 }
-@media (prefers-color-scheme: dark) {
+@media not all {
   .client-payments-root {
     --warning: #f5b455;
     --warning-soft: #332616;

@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import { resolveClientLandingRoute } from '@/lib/clientPortal';
+import { safeClientNext } from '@/lib/shareLinks';
 import '../../client-shared.css';
 
 export default function ClientAuthCallback() {
@@ -55,7 +56,10 @@ export default function ClientAuthCallback() {
           router.replace('/client/complete-profile');
           return;
         }
-        router.replace(await resolveClientLandingRoute());
+        const landing = await resolveClientLandingRoute();
+        const next = safeClientNext(window.sessionStorage.getItem('client_next'));
+        window.sessionStorage.removeItem('client_next');
+        router.replace(next && landing === '/client/dashboard' ? next : landing);
       } catch {
         if (!cancelled) setError('সাইন-ইন সম্পন্ন করা যায়নি। আবার চেষ্টা করুন।');
       }

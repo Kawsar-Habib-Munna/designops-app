@@ -409,7 +409,7 @@
 .client-register-root.client-portal .cp-input,
 .client-register-root.client-portal select.cp-input { min-height: 48px; padding: 12px 14px; border-radius: 12px; background: var(--surface); border-color: var(--border); }
 .client-register-root.client-portal .cp-input::placeholder { color: var(--ink-faint); }
-.client-register-root.client-portal .cp-input:focus { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.client-register-root.client-portal .cp-input:focus { border-color: var(--focus-line); box-shadow: none; }
 .client-register-root.client-portal .pw-toggle { border-radius: 9px; }
 .client-register-root.client-portal .cp-checkbox-row { margin: 4px 0 22px; font-size: 13px; }
 .client-register-root.client-portal .cp-checkbox-row input { accent-color: var(--accent); width: 16px; height: 16px; margin-top: 2px; flex-shrink: 0; }
@@ -600,11 +600,11 @@
 .client-register-root.client-portal .field-input-wrap { position: relative; }
 .client-register-root.client-portal .field-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); display: flex; color: var(--ink-faint); pointer-events: none; transition: color .15s ease; }
 .client-register-root.client-portal .field-input-wrap.has-icon .cp-input { padding-left: 38px; }
-.client-register-root.client-portal .field-input-wrap:focus-within .field-icon { color: var(--accent); }
+.client-register-root.client-portal .field-input-wrap:focus-within .field-icon { color: var(--ink-faint); }
 
 .client-register-root.client-portal .cp-input { min-height: 42px; padding: 9px 12px; font-size: 13.5px; border-radius: 10px; border: 1px solid #e6e3ec; background: #faf9fc; }
 .client-register-root.client-portal .cp-input:hover { border-color: #d4cfe0; }
-.client-register-root.client-portal .cp-input:focus { background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.client-register-root.client-portal .cp-input:focus { background: var(--surface); border-color: var(--focus-line); box-shadow: none; }
 .client-register-root.client-portal .cp-input.pw { padding-right: 42px; }
 
 .client-register-root.client-portal .cp-checkbox-row { align-items: center; margin: 2px 0 18px; font-size: 12.5px; color: var(--ink-soft); }
@@ -641,3 +641,23 @@
 
 /* headline left-aligned too, in the same centred 420px column as the paragraph so both share one left edge */
 .client-register-root.client-portal .brand-panel-headline { text-align: left; width: 100%; max-width: 420px; margin-left: auto; margin-right: auto; }
+
+/* the sign-up page always uses the light theme, even when the system is in dark mode */
+.client-portal.client-register-root {
+  --bg: #f2f1f2;
+  --surface: #ffffff;
+  --border: #d5d4d7;
+  --ink: #323135;
+  --ink-soft: #6d6a72;
+  --ink-faint: #939197;
+  --accent: #7c3aed;
+  --accent-hover: #7135d8;
+  --accent-soft: #f2ebfd;
+  --danger: #e5484d;
+  --danger-soft: #fcebec;
+  --positive: #10b981;
+  --positive-soft: #e7f8f2;
+  --shadow-lg: 0 12px 32px rgba(16, 16, 20, 0.1);
+  --focus-line: #6d6a72;
+  color-scheme: light;
+}

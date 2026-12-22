@@ -32,6 +32,7 @@
   --positive: #10b981;
   --positive-soft: #e7f8f2;
   --shadow-lg: 0 12px 32px rgba(16, 16, 20, 0.1);
+  --focus-line: #6d6a72; /* border of a focused field */
   --radius-lg: 16px;
   --radius-md: 12px;
   --radius-sm: 8px;
@@ -44,7 +45,7 @@
   font-family: "Nunito Sans", "Inter", sans-serif;
   -webkit-font-smoothing: antialiased;
 }
-@media (prefers-color-scheme: dark) {
+@media not all {
   .client-portal {
     --bg: #323135;
     --surface: #424045;
@@ -60,6 +61,7 @@
     --positive: #40c79a;
     --positive-soft: #074e36;
     --shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.45);
+    --focus-line: #6d6a72;
     /* native controls (select dropdown popups, date pickers, scrollbars, autofill) follow the dark theme too —
        otherwise a <select>'s option list opens white while its text colour is near-white (unreadable) */
     color-scheme: dark;
@@ -263,8 +265,8 @@
 }
 .client-portal .cp-input:focus {
   outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus-line);
+  box-shadow: none;
 }
 .client-portal .cp-input.cp-input-error {
   border-color: var(--danger);
@@ -752,7 +754,7 @@ body .client-portal .nav-item svg { width: 20px; height: 20px; stroke-width: 1.6
    #430ABF is the main colour (buttons, links, selected items), #3B0AA6 its hover, #0D51D9 the blue accent, text is black,
    #F2F2F2 the page background. Borders and fills are very light tints of the same violet / navy.
    Green / red / amber stay only where they mean success, error or warning. */
-@media not (prefers-color-scheme: dark) {
+@media all {
   .client-portal.client-dashboard-root,
   .client-portal.client-projectdash-root,
   .client-portal.files-root,
@@ -789,3 +791,16 @@ body .client-portal .nav-item svg { width: 20px; height: 20px; stroke-width: 1.6
   .client-portal[class*="-root"] .nav-state.awaiting { color: #0D51D9; }
   .client-portal[class*="-root"] .dx-title-ico { background: #ece8fb; color: #430ABF; }
 }
+
+/* ---- larger sidebar navigation buttons ---- */
+body .client-portal .nav-item { padding: 12px 12px; gap: 12px; font-size: 14.5px; border-radius: 8px; }
+body .client-portal .nav-group { gap: 4px; }
+body .client-portal .nav-item svg { width: 22px; height: 22px; }
+body .client-portal .nav-item.active::before { top: 11px; bottom: 11px; }
+
+/* ---- white content area on every client page ---- */
+body .client-portal { background: #fff; }
+body .client-portal .shell, body .client-portal .main, body .client-portal .content { background: #fff; }
+
+/* ---- content area background #f3f4fd (cards stay white) ---- */
+body .client-portal, body .client-portal .shell, body .client-portal .main, body .client-portal .content { background: #f3f4fd; }

@@ -64,6 +64,8 @@ const ICONS: Record<string, string> = {
   paperclip: '<path d="M21.44 11.05 12.25 20.24a5.5 5.5 0 0 1-7.78-7.78l9.19-9.19a3.5 3.5 0 0 1 4.95 4.95L9.42 17.4a1.5 1.5 0 0 1-2.12-2.12l7.78-7.78"/>',
   arrow: '<path d="M7 17 17 7"/><path d="M8 7h9v9"/>',
   flag: '<path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
   calendarcheck: '<path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="m9 16 2 2 4-4"/>',
   wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
   chats: '<path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/>',
@@ -71,8 +73,10 @@ const ICONS: Record<string, string> = {
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17h.01"/>',
 };
+// one clean line style for every icon: thin round strokes, no tinted fills
+const PLAIN_FILL = / fill="currentColor" fill-opacity="0\.\d+"/g;
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: (ICONS[name] ?? '').replace(PLAIN_FILL, '') }} />;
 }
 
 type Requirements = {
@@ -168,7 +172,7 @@ function humanizeType(slug: string) {
   return slug.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-type PendingAction = { key: string; label: string; title: string; desc: string; ctaLabel: string; href: string; moreCount?: number };
+type PendingAction = { key: string; label: string; title: string; desc: string; ctaLabel: string; href: string; moreCount?: number; amount?: string; due?: string | null };
 
 function resolvePendingAction(project: ProjectDetail, sow: SowBrief | null, invoices: InvoiceBrief[], approvals: ApprovalBrief[]): PendingAction | null {
   if (sow && sow.status === 'sent') {
@@ -182,6 +186,8 @@ function resolvePendingAction(project: ProjectDetail, sow: SowBrief | null, invo
       label: 'Payment Required',
       title: 'Your initial project payment is ready.',
       desc: `${inv.currency} ${inv.amount.toLocaleString('en-US')}${inv.due_date ? ` due ${formatDate(inv.due_date)}` : ''}`,
+      amount: `${CURRENCY_SYMBOL[inv.currency] ?? `${inv.currency} `}${inv.amount.toLocaleString('en-US')}`,
+      due: inv.due_date ? new Date(`${inv.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null,
       ctaLabel: 'View Payment',
       href: `/client/project/${project.id}/payments`,
       moreCount: pendingInvoices.length > 1 ? pendingInvoices.length - 1 : undefined,
@@ -524,11 +530,21 @@ export default function ClientDashboard() {
                 {/* ---- hero: greeting, project, overall progress ---- */}
                 <section className="dx-hero">
                   <div className="dx-hero-text">
-                    {dateLabel && <div className="dx-eyebrow">{dateLabel}</div>}
-                    <h1 className="dx-title">
-                      {greeting}, {firstName}
-                    </h1>
-                    <p className="dx-sub">Here&apos;s where your project stands today.</p>
+                    {dateLabel && (
+                      <div className="dx-eyebrow">
+                        <span className="dx-date-icon"><Icon name={hour < 6 || hour >= 18 ? 'moon' : 'sun'} size={14} /></span>
+                        {dateLabel}
+                      </div>
+                    )}
+                    <div className="dx-greet">
+                      <span className="avatar dx-greet-avatar"><ClientAvatar src={client.avatar_url} name={client.primary_contact ?? client.company_name} /></span>
+                      <div className="dx-greet-text">
+                        <h1 className="dx-title">
+                          {greeting}, <span>{firstName}</span>
+                        </h1>
+                        <p className="dx-sub">Here&apos;s where your project stands today.</p>
+                      </div>
+                    </div>
                     <div className="dx-hero-project">
                       <span className="dx-hero-project-name">{project.name}</span>
                       <span className={`status-badge ${statusMeta.cls}`}>
@@ -566,7 +582,8 @@ export default function ClientDashboard() {
                   </div>
                 </section>
 
-                {/* ---- updates ---- */}
+                {/* ---- updates and the one thing that needs the client, side by side ---- */}
+                <div className={`dx-pair${!isCompleted && pendingAction ? ' has-action' : ''}`}>
                 <section className="dx-card">
                   <div className="dx-card-head">
                     <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="ti_bell" size={15} /></span>Recent updates</h2>
@@ -594,17 +611,29 @@ export default function ClientDashboard() {
                 {/* ---- the one thing that needs the client ---- */}
                 {!isCompleted && pendingAction && (
                   <section className="dx-action">
-                    <div className="dx-action-icon">
-                      <Icon name={pendingAction.key === 'payment' ? 'card' : pendingAction.key === 'approval' ? 'check' : 'doc'} size={20} />
-                    </div>
-                    <div className="dx-action-body">
+                    <div className="dx-action-head">
+                      <div className="dx-action-icon">
+                        <Icon name={pendingAction.key === 'payment' ? 'card' : pendingAction.key === 'approval' ? 'check' : 'doc'} size={18} />
+                      </div>
                       <span className="dx-action-label">{pendingAction.label}</span>
-                      <div className="dx-action-title">{pendingAction.title}</div>
-                      <p className="dx-action-desc">
-                        {pendingAction.desc}
-                        {pendingAction.key === 'sow' && sow?.sow_number ? ` · ${sow.sow_number} v${sow.version}.0` : ''}
-                      </p>
+                      {pendingAction.due && (
+                        <div className="dx-action-due"><Icon name="ti_calendar" size={14} /> Due : {pendingAction.due}</div>
+                      )}
                     </div>
+                    {pendingAction.amount ? (
+                      <div className="dx-action-body dx-action-money">
+                        <div className="dx-action-amount tabular">{pendingAction.amount}</div>
+                        <div className="dx-action-title">{pendingAction.title}</div>
+                      </div>
+                    ) : (
+                      <div className="dx-action-body">
+                        <div className="dx-action-title">{pendingAction.title}</div>
+                        <p className="dx-action-desc">
+                          {pendingAction.desc}
+                          {pendingAction.key === 'sow' && sow?.sow_number ? ` · ${sow.sow_number} v${sow.version}.0` : ''}
+                        </p>
+                      </div>
+                    )}
                     <div className="dx-action-cta">
                       {pendingAction.key === 'approval' ? (
                         <button type="button" className="btn btn-accent" onClick={() => setApprovalsModalOpen(true)}>
@@ -619,6 +648,7 @@ export default function ClientDashboard() {
                     </div>
                   </section>
                 )}
+                </div>
 
                 {/* ---- key numbers ---- */}
                 <section className="dx-kpis">
@@ -670,7 +700,7 @@ export default function ClientDashboard() {
                   </Link>
                 </section>
 
-                <div className="dx-pair">
+                <div className="dx-pair dx-pair-even">
                 {/* ---- journey ---- */}
                 <section className="dx-card">
                   <div className="dx-card-head">
@@ -706,41 +736,24 @@ export default function ClientDashboard() {
                   {upcomingTop.length === 0 ? (
                     <p className="dx-empty">Nothing scheduled right now.</p>
                   ) : (
-                    <div className="dx-table-wrap">
-                      <table className="dx-table">
-                        <thead>
-                          <tr>
-                            <th>Date</th>
-                            <th>What</th>
-                            <th className="dx-col-type">Type</th>
-                            <th className="dx-col-due">Due</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {upcomingTop.map((u) => {
-                            const diff = Math.round((new Date(u.sortKey).getTime() - new Date(today).getTime()) / 86400000);
-                            return (
-                              <tr className={diff <= 3 ? 'soon' : ''} key={u.key}>
-                                <td className="dx-td-date">
-                                  <strong>{Number(u.day)} {u.month.charAt(0) + u.month.slice(1).toLowerCase()}</strong>
-                                  <span className="dx-td-weekday">{new Date(u.sortKey).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}</span>
-                                </td>
-                                <td className="dx-td-title">
-                                  {u.title}
-                                  <span className="dx-td-sub">{u.sub}</span>
-                                </td>
-                                <td className="dx-col-type">
-                                  <span className="dx-td-type"><Icon name={u.icon} size={12} /> {u.icon === 'card' ? 'Payment' : 'Milestone'}</span>
-                                </td>
-                                <td className="dx-col-due">
-                                  <span className="dx-up-when">{diff <= 0 ? 'Today' : diff === 1 ? 'Tomorrow' : `In ${diff} days`}</span>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
+                    <ul className="dx-up">
+                      {upcomingTop.map((u) => {
+                        const diff = Math.round((new Date(u.sortKey).getTime() - new Date(today).getTime()) / 86400000);
+                        return (
+                          <li className={`dx-up-row${diff <= 3 ? ' soon' : ''}`} key={u.key}>
+                            <span className="dx-up-date">
+                              <b>{Number(u.day)}</b>
+                              <i>{u.month}</i>
+                            </span>
+                            <span className="dx-up-body">
+                              <span className="dx-up-title">{u.title}</span>
+                              <span className="dx-up-sub"><Icon name={u.icon} size={12} /> {u.icon === 'card' ? 'Payment' : 'Milestone'} · {new Date(u.sortKey).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })}</span>
+                            </span>
+                            <span className="dx-up-when">{diff <= 0 ? 'Today' : diff === 1 ? 'Tomorrow' : `In ${diff} days`}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   )}
                 </section>
                 </div>
@@ -750,28 +763,18 @@ export default function ClientDashboard() {
                     {/* ---- agreement & payment ---- */}
                     {/* ---- agreement & payment: two focused cards ---- */}
                     <div className="dx-ap2">
-                      <section className="dx-card dx-sow">
-                        <div className="dx-sow-banner">
-                          <div className="dx-sow-banner-text">
-                            <h2 className="dx-card-title">Statement of Work</h2>
-                          </div>
+                      <section className="dx-card dx-sow dx-paycard">
+                        <div className="dx-card-head">
+                          <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="ti_doc" size={15} /></span>Statement of Work</h2>
                           <span className={`dx-sow-state ${sowDone ? 'ok' : sow ? 'wait' : 'idle'}`}>
                             <span className="dx-sow-state-dot" />
                             {sowDone ? 'Signed' : sow ? 'Needs signature' : 'In preparation'}
                           </span>
                         </div>
-                        <div className="dx-sow-about">
-                          <p className="dx-sow-intro">The agreement that sets out what we will deliver, when, and for how much.</p>
-                          <dl className="dx-sow-facts">
-                            <div>
-                              <dt>SOW number</dt>
-                              <dd>{sow?.sow_number ?? '—'}</dd>
-                            </div>
-                            <div>
-                              <dt>Version</dt>
-                              <dd>{sow ? `v${sow.version}.0` : '—'}</dd>
-                            </div>
-                          </dl>
+                        <p className="dx-sow-intro">The agreement that sets out what we will deliver, when, and for how much.</p>
+                        <div className="dx-paycard-split dx-sow-facts2">
+                          <div>SOW number<strong>{sow?.sow_number ?? '—'}</strong></div>
+                          <div>Version<strong>{sow ? `v${sow.version}.0` : '—'}</strong></div>
                         </div>
                         <ol className="dx-sow-timeline">
                           <li className={sowSteps > 0 ? 'done' : 'current'}>
@@ -801,34 +804,31 @@ export default function ClientDashboard() {
                         </Link>
                       </section>
 
-                      <section className="dx-card dx-doc">
-                        <div className="dx-doc-head">
-                          <span className="dx-kpi-icon dx-tone-green"><Icon name="wallet" size={20} /></span>
-                          <div>
-                            <h2 className="dx-card-title">Payments</h2>
-                            <div className="dx-ap-sub">{project.budget != null ? `Project value ${sym}${project.budget.toLocaleString('en-US')}` : 'Details coming soon'}</div>
-                          </div>
+                      <section className="dx-card dx-doc dx-paycard">
+                        <div className="dx-card-head">
+                          <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="ti_wallet" size={15} /></span>Payments</h2>
+                          {project.budget != null && <span className="dx-paycard-total">Project value {sym}{project.budget.toLocaleString('en-US')}</span>}
                         </div>
                         {project.budget != null ? (
                           <>
-                            <div className="dx-pay2">
-                              <div className="dx-pay-ring">
-                                <Ring pct={paymentPct} size={96} stroke={10} color="var(--positive)" />
-                                <div className="dx-ring-center dx-ring-small">
-                                  <strong>{paymentPct}%</strong>
-                                  <span>paid</span>
-                                </div>
-                              </div>
-                              <div className="dx-pay-legend">
-                                <div><span className="dx-swatch dx-swatch-green" />Paid<strong>{sym}{totalPaid.toLocaleString('en-US')}</strong></div>
-                                <div><span className="dx-swatch dx-swatch-grey" />Remaining<strong>{sym}{(remaining ?? 0).toLocaleString('en-US')}</strong></div>
-                              </div>
+                            <div className="dx-paycard-main">
+                              <div className="dx-paycard-label">Paid so far</div>
+                              <div className="dx-paycard-amount tabular">{sym}{totalPaid.toLocaleString('en-US')}</div>
+                            </div>
+                            <div className="dx-paycard-bar" role="img" aria-label={`${paymentPct}% paid`}>
+                              <span style={{ width: `${paymentPct}%` }} />
+                            </div>
+                            <div className="dx-paycard-split">
+                              <div><span className="dx-swatch dx-swatch-green" />Paid<strong>{paymentPct}%</strong></div>
+                              <div><span className="dx-swatch dx-swatch-grey" />Remaining<strong>{sym}{(remaining ?? 0).toLocaleString('en-US')}</strong></div>
                             </div>
                             {nextInvoice && (
-                              <div className="dx-next-pay">
-                                <span className="dx-next-pay-label">Next payment</span>
-                                <strong>{nextInvoice.currency === currency ? sym : `${nextInvoice.currency} `}{nextInvoice.amount.toLocaleString('en-US')}</strong>
-                                <span>{nextInvoice.due_date ? `due ${formatDate(nextInvoice.due_date)}` : humanizeType(nextInvoice.payment_type)}</span>
+                              <div className="dx-paycard-next">
+                                <span className="dx-paycard-next-label">Next payment</span>
+                                <span className="dx-paycard-next-row">
+                                  <strong>{nextInvoice.currency === currency ? sym : `${nextInvoice.currency} `}{nextInvoice.amount.toLocaleString('en-US')}</strong>
+                                  <span>{nextInvoice.due_date ? `Due : ${new Date(`${nextInvoice.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}` : humanizeType(nextInvoice.payment_type)}</span>
+                                </span>
                               </div>
                             )}
                           </>

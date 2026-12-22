@@ -231,7 +231,7 @@
   .client-projectdash-root .dx-hero { flex-direction: column; align-items: stretch; gap: 0; padding: 24px 22px; border-radius: 18px; }
   /* title, project, then the ring, then the buttons */
   .client-projectdash-root .dx-hero-text { display: contents; }
-  .client-projectdash-root .dx-eyebrow, .client-projectdash-root .dx-title, .client-projectdash-root .dx-sub, .client-projectdash-root .dx-hero-project { order: 1; }
+  .client-projectdash-root .dx-eyebrow, .client-projectdash-root .dx-greet, .client-projectdash-root .dx-title, .client-projectdash-root .dx-sub, .client-projectdash-root .dx-hero-project { order: 1; }
   .client-projectdash-root .dx-hero-progress { order: 2; margin: 22px 0 4px; gap: 0; justify-content: space-between; width: 100%; }
   .client-projectdash-root .dx-hero-stats { gap: 12px; margin-left: auto; min-width: 140px; }
   .client-projectdash-root .dx-hero-actions { order: 3; }
@@ -396,3 +396,98 @@
 .client-projectdash-root .dx-action:not(.ok) { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-lg); }
 .client-projectdash-root .dx-action:not(.ok) .dx-action-icon { background: var(--bg); color: var(--ink-soft); }
 .client-projectdash-root .dx-action:not(.ok) .dx-action-label { color: var(--ink-faint); }
+.client-projectdash-root .dx-action-label { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 700; }
+
+/* ===== My project page: same design as the dashboard ===== */
+/* cards like the admin panels */
+.client-projectdash-root .dx-card, .client-projectdash-root .dx-card:has(.dx-table) { padding: 0 18px 18px; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); overflow: hidden; }
+.client-projectdash-root .dx-card-head { margin: 0 -18px 16px; padding: 16px 18px; border-bottom: 1px solid var(--border-soft); }
+.client-projectdash-root .dx-card-title { gap: 8px; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+.client-projectdash-root .dx-card-title .dx-title-ico { width: 26px; height: 26px; border-radius: 8px; }
+.client-projectdash-root .dx-card .dx-link { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+.client-projectdash-root .dx-card .dx-link:hover { color: var(--accent); text-decoration: none; }
+/* welcome card */
+.client-projectdash-root .dx-hero { background: linear-gradient(120deg, #f1ecfd 0%, #f7f4fe 45%, #ffffff 100%); border-color: #e4dcfa; }
+.client-projectdash-root .dx-hero-progress { padding: 20px 26px; background: #ffffff; border: 1px solid #e4dcfa; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04); }
+.client-projectdash-root .dx-hero .dx-eyebrow { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; }
+/* key number cards */
+.client-projectdash-root .dx-kpi, .client-projectdash-root .dx-kpi:has(.dx-kpi-mini) { display: flex; flex-direction: column; gap: 0; padding: 20px 20px 18px; border-radius: 20px; background: var(--surface); box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04); }
+.client-projectdash-root .dx-kpi::before { display: none; }
+.client-projectdash-root .dx-kpi:hover { transform: none; }
+.client-projectdash-root .dx-kpi .dx-kpi-top, .client-projectdash-root .dx-kpi:has(.dx-kpi-mini) .dx-kpi-top { order: 0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.client-projectdash-root .dx-kpi-mini { display: none; }
+.client-projectdash-root .dx-kpi .dx-kpi-icon, .client-projectdash-root .dx-kpi:has(.dx-kpi-mini) .dx-kpi-icon { width: 44px; height: 44px; margin: 0; border-radius: 50%; }
+.client-projectdash-root .dx-kpi .dx-kpi-go, .client-projectdash-root .dx-kpi:has(.dx-kpi-mini) .dx-kpi-go { width: 36px; height: 36px; background: #efeff2; color: var(--ink-soft); }
+.client-projectdash-root .dx-kpi .dx-kpi-value { order: 1; margin: 0; font-size: 17px; line-height: 1.2; font-weight: 800; letter-spacing: -0.01em; color: var(--ink); }
+.client-projectdash-root .dx-kpi .dx-kpi-value.dx-kpi-text { font-size: 15px; }
+.client-projectdash-root .dx-kpi .dx-kpi-label { order: 2; margin: 4px 0 0; font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+.client-projectdash-root .dx-kpi .dx-kpi-sub { order: 3; display: flex; align-items: center; gap: 9px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); font-size: 12px; color: var(--ink-soft); }
+.client-projectdash-root .dx-kpi .dx-kpi-sub::before { content: ""; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--ink-faint); }
+.client-projectdash-root .dx-kpi .dx-kpi-sub.dx-warn::before { background: var(--danger); }
+@media (min-width: 861px) { .client-projectdash-root .dx-kpis { gap: 28px; } }
+/* statement of work + payments */
+.client-projectdash-root .dx-paycard { padding-top: 0; gap: 0; }
+.client-projectdash-root .dx-paycard .dx-card-head { margin-bottom: 18px; }
+.client-projectdash-root .dx-paycard-total { font-size: 12.5px; color: var(--ink-soft); }
+.client-projectdash-root .dx-paycard-label { font-size: 12.5px; color: var(--ink-faint); }
+.client-projectdash-root .dx-paycard-amount { margin-top: 4px; font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.client-projectdash-root .dx-paycard-bar { height: 8px; margin: 18px 0 14px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+.client-projectdash-root .dx-paycard-bar span { display: block; height: 100%; border-radius: 999px; background: var(--positive); }
+.client-projectdash-root .dx-paycard-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.client-projectdash-root .dx-paycard-split > div { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.client-projectdash-root .dx-paycard-split strong { flex: 1; display: flex; align-items: center; justify-content: flex-end; font-size: 13px; font-weight: 600; color: var(--ink); }
+.client-projectdash-root .dx-paycard-split strong::before { content: ""; flex: 1; align-self: flex-end; height: 0; margin: 0 8px 5px; border-bottom: 2px dotted var(--ink-faint); opacity: 0.55; }
+.client-projectdash-root .dx-paycard > .btn { margin-top: 20px; width: 100%; justify-content: center; }
+.client-projectdash-root .dx-sow.dx-paycard { gap: 0; padding: 0 18px 18px; }
+.client-projectdash-root .dx-sow.dx-paycard .dx-sow-intro { margin: 0 0 16px; }
+.client-projectdash-root .dx-sow-facts2 { grid-template-columns: 1fr; gap: 12px; }
+
+/* project hero: a folder badge on the label, the project's initials as a mark, then the name and one line under it */
+.client-projectdash-root .dx-hero .dx-eyebrow { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 0; color: var(--ink-soft); }
+.client-projectdash-root .dx-date-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+.client-projectdash-root .dx-greet { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.client-projectdash-root .dx-greet-text { min-width: 0; }
+.client-projectdash-root .dx-greet .dx-title { margin: 0; font-size: 26px; line-height: 1.15; }
+.client-projectdash-root .dx-greet .dx-sub { margin: 6px 0 0; }
+.client-projectdash-root .dx-proj-mark { width: 56px; height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--accent); color: #ffffff; font-size: 19px; font-weight: 800; letter-spacing: 0.02em; }
+.client-projectdash-root .dx-hero-project { margin-top: 20px; }
+.client-projectdash-root .dx-hero-chip { display: inline-flex; align-items: center; padding: 4px 12px; border-radius: 999px; background: #ffffff; border: 1px solid #e4dcfa; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+
+/* status / action cards: heading strip with a line across the card, the ask, a full-width button */
+.client-projectdash-root .dx-pair-status .dx-action { flex-direction: column; flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; gap: 0; padding: 22px 24px 24px; border: 1px solid var(--border); border-radius: 16px; background: #ffffff; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); overflow: hidden; }
+.client-projectdash-root .dx-pair-status .dx-action-head { display: flex; align-items: center; gap: 8px; align-self: stretch; box-sizing: border-box; margin: -22px -24px 0; padding: 16px 24px; border-bottom: 1px solid var(--border-soft); }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-icon, .client-projectdash-root .dx-pair-status .dx-action:not(.ok) .dx-action-head .dx-action-icon { width: 26px; height: 26px; border: none; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.client-projectdash-root .dx-pair-status .dx-action.ok .dx-action-head .dx-action-icon { background: var(--positive-soft); color: var(--positive); }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-head .dx-action-label, .client-projectdash-root .dx-pair-status .dx-action:not(.ok) .dx-action-head .dx-action-label { padding: 0; background: none; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.client-projectdash-root .dx-pair-status .dx-action-due { margin: 0 0 0 auto; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-body { flex: 0 1 auto; width: auto; margin-top: 20px; }
+.client-projectdash-root .dx-pair-status .dx-action-amount { font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-title { margin-top: 0; font-size: 18px; line-height: 1.35; font-weight: 800; color: var(--ink); }
+.client-projectdash-root .dx-pair-status .dx-action-money .dx-action-title { margin-top: 8px; font-size: 14.5px; font-weight: 500; color: var(--ink-soft); }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-desc { margin: 8px 0 0; font-size: 14px; color: var(--ink-soft); }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-cta { width: 100%; margin-top: auto; padding-top: 22px; flex-direction: column; align-items: stretch; gap: 8px; }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-cta .btn { width: 100%; justify-content: center; min-height: 44px; }
+.client-projectdash-root .dx-pair-status .dx-action .dx-action-more { text-align: center; }
+
+/* recent activity: a plain list, a dot, the text, the time on the right */
+.client-projectdash-root .dx-timeline { gap: 0; }
+.client-projectdash-root .dx-timeline .dx-row { align-items: center; padding: 12px 0; gap: 12px; border-top: none; border-bottom: 1px dashed var(--border); }
+.client-projectdash-root .dx-timeline .dx-row:first-child { padding-top: 0; }
+.client-projectdash-root .dx-timeline .dx-row:last-child { border-bottom: none; padding-bottom: 0; }
+.client-projectdash-root .dx-timeline .dx-row:not(:last-child)::before { display: none; }
+.client-projectdash-root .dx-timeline .dx-row-icon { width: 8px; height: 8px; flex-shrink: 0; border: none; border-radius: 50%; background: var(--accent); color: transparent; overflow: hidden; }
+.client-projectdash-root .dx-timeline .dx-row-icon svg { display: none; }
+.client-projectdash-root .dx-timeline .dx-row-body { flex-direction: row; align-items: center; justify-content: space-between; gap: 14px; }
+.client-projectdash-root .dx-timeline .dx-row-title { font-size: 13.5px; font-weight: 500; color: var(--ink); }
+.client-projectdash-root .dx-timeline .dx-row-sub { flex-shrink: 0; font-size: 12px; white-space: nowrap; color: var(--ink-faint); }
+
+/* project manager: a centred profile, name and role, one full-width button under a dashed line */
+.client-projectdash-root .dx-manager { display: flex; flex-direction: column; align-items: center; gap: 0; text-align: center; }
+.client-projectdash-root .dx-manager .dx-avatar { width: 76px !important; height: 76px !important; font-size: 26px !important; box-shadow: 0 0 0 4px var(--accent-soft); }
+.client-projectdash-root .dx-manager-body { margin-top: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.client-projectdash-root .dx-manager-body .dx-row-title { font-size: 16px; font-weight: 700; white-space: normal; }
+.client-projectdash-root .dx-manager-body .dx-row-sub { padding: 3px 12px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 600; }
+.client-projectdash-root .dx-manager .btn { width: 100%; justify-content: center; margin-top: 18px; min-height: 42px; }
+.client-projectdash-root .dx-manager .btn::before { content: none; }
+.client-projectdash-root .dx-manager-body { width: 100%; padding-bottom: 18px; border-bottom: 1px dashed var(--border); }
+.client-projectdash-root .dx-manager-body + .btn { margin-top: 18px; }

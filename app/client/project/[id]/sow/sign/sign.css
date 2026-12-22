@@ -8,7 +8,7 @@
   --warning: #f5a524;
   --warning-soft: #fdf3e1;
 }
-@media (prefers-color-scheme: dark) {
+@media not all {
   .client-sign-root {
     --warning: #f5b455;
     --warning-soft: #332616;
@@ -178,7 +178,7 @@
 /* ==== content padding, lighter background, smaller card corners ==== */
 .client-sign-root .sg-shell { padding: 28px 32px 120px; }
 @media (max-width: 860px) { .client-sign-root .sg-shell { padding: 20px 16px 120px; } }
-@media not (prefers-color-scheme: dark) {
+@media all {
   .client-sign-root.client-portal { --bg: #f9f8fb; }
 }
 .client-sign-root .sg-summary-card,

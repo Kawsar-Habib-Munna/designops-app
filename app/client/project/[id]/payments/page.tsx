@@ -55,8 +55,10 @@ const ICONS: Record<string, string> = {
   alert: '<path d="M12 9v4"/><path d="M12 17h.01"/><circle cx="12" cy="12" r="9"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18"/><path d="M8 3v4"/><path d="M16 3v4"/>',
 };
+// one clean line style for every icon: thin round strokes, no tinted fills
+const PLAIN_FILL = / fill="currentColor" fill-opacity="0\.\d+"/g;
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: (ICONS[name] ?? '').replace(PLAIN_FILL, '') }} />;
 }
 
 type ProjectBrief = { id: string; name: string; client_id: string; budget: number | null };
@@ -483,13 +485,18 @@ export default function ClientPaymentsPage() {
           {/* ---- hero ---- */}
           <section className="dx-hero">
             <div className="dx-hero-text">
-              <div className="dx-eyebrow">Payments</div>
-              <h1 className="dx-title">Your payments</h1>
-              <p className="dx-sub">Track your project payments, balances and receipts in one place.</p>
-              {exportError && <p className="dx-export-error">{exportError}</p>}
-              <div className="dx-hero-project">
-                <span className="dx-hero-project-name">{project.name}</span>
+              <div className="dx-eyebrow">
+                <span className="dx-date-icon"><Icon name="folder" size={14} /></span>
+                {project.name}
               </div>
+              <div className="dx-greet">
+                <span className="dx-pay-mark"><Icon name="wallet" size={26} /></span>
+                <div className="dx-greet-text">
+                  <h1 className="dx-title">Your payments</h1>
+                  <p className="dx-sub">Track your project payments, balances and receipts in one place.</p>
+                </div>
+              </div>
+              {exportError && <p className="dx-export-error">{exportError}</p>}
               <div className="dx-hero-actions">
                 {actionable && (
                   <Link href={`/client/project/${project.id}/payments/confirm`} className="btn btn-accent">
@@ -542,24 +549,32 @@ export default function ClientPaymentsPage() {
           {/* ---- what needs attention ---- */}
           {actionable ? (
             <section className="dx-action">
-              <div className="dx-action-icon">
-                <Icon name={actionable.status === 'processing' ? 'clock' : 'card'} size={20} />
-              </div>
-              <div className="dx-action-body">
+              <div className="dx-action-head">
+                <div className="dx-action-icon">
+                  <Icon name={actionable.status === 'processing' ? 'clock' : 'card'} size={18} />
+                </div>
                 <span className="dx-action-label">{actionable.status === 'processing' ? 'Awaiting confirmation' : actionable.due_date && actionable.due_date < today ? 'Payment overdue' : 'Payment due'}</span>
-                <div className="dx-action-title">{formatMoney(actionable.amount, actionable.currency)} · {actionable.description || humanizeType(actionable.payment_type)}</div>
-                <p className="dx-action-desc">
-                  {actionable.status === 'processing'
-                    ? 'We received your payment details and are confirming them.'
-                    : actionable.due_date
-                      ? `Due ${formatDateLong(actionable.due_date)}${nextDays != null && nextDays >= 0 ? ` (${nextDays === 0 ? 'today' : `in ${nextDays} day${nextDays === 1 ? '' : 's'}`})` : ''}.`
-                      : 'Due before project completion.'}
-                </p>
+                {actionable.status !== 'processing' && actionable.due_date && (
+                  <span className="dx-action-due"><Icon name="calendar" size={14} /> Due : {new Date(`${actionable.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                )}
               </div>
-              <div className="dx-action-cta">
-                <Link href={`/client/project/${project.id}/payments/confirm`} className="btn btn-accent">
-                  {actionable.status === 'processing' ? 'View submission' : 'Pay now'}
-                </Link>
+              <div className="dx-action-row">
+                <div className="dx-action-body dx-action-money">
+                  <div className="dx-action-amount tabular">{formatMoney(actionable.amount, actionable.currency)}</div>
+                  <div className="dx-action-title">{actionable.description || humanizeType(actionable.payment_type)}</div>
+                  <p className="dx-action-desc">
+                    {actionable.status === 'processing'
+                      ? 'We received your payment details and are confirming them.'
+                      : actionable.due_date
+                        ? `${nextDays != null && nextDays >= 0 ? (nextDays === 0 ? 'Due today.' : `Due in ${nextDays} day${nextDays === 1 ? '' : 's'}.`) : 'This payment is past its due date.'}`
+                        : 'Due before project completion.'}
+                  </p>
+                </div>
+                <div className="dx-action-cta">
+                  <Link href={`/client/project/${project.id}/payments/confirm`} className="btn btn-accent">
+                    {actionable.status === 'processing' ? 'View submission' : 'Pay now'}
+                  </Link>
+                </div>
               </div>
             </section>
           ) : (
@@ -705,11 +720,12 @@ export default function ClientPaymentsPage() {
             </div>
           </section>
 
+          <div className="dx-quad">
           <div className="dx-pair">
             {/* ---- progress ---- */}
             <section className="dx-card">
               <div className="dx-card-head">
-                <h2 className="dx-card-title">Payment progress</h2>
+                <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="wallet" size={15} /></span>Payment progress</h2>
               </div>
               <div className="pg-donut">
                 <PayRing segments={ringSegments} centerPct={paymentPct} />
@@ -730,7 +746,7 @@ export default function ClientPaymentsPage() {
             {/* ---- installments ---- */}
             <section className="dx-card">
               <div className="dx-card-head">
-                <h2 className="dx-card-title">Installments</h2>
+                <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="card" size={15} /></span>Installments</h2>
               </div>
               <div className="pm-bars" role="list" aria-label="Installment amounts">
                 {live.map((inv) => {
@@ -755,14 +771,14 @@ export default function ClientPaymentsPage() {
               {/* ---- payment schedule ---- */}
               <section className="dx-card" id="payment-schedule">
                 <div className="dx-card-head">
-                  <div>
-                    <h2 className="dx-card-title">Payment schedule</h2>
-                    {signedSow && <div className="dx-row-sub">Based on signed {signedSow.sow_number ?? `v${signedSow.version}`} · v{signedSow.version}.0</div>}
-                  </div>
-                  {signedSow && (
-                    <Link href={`/client/project/${project.id}/sow`} className="dx-link">View SOW</Link>
-                  )}
+                  <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="calendar" size={15} /></span>Payment schedule</h2>
                 </div>
+                {signedSow && (
+                  <div className="ps-source">
+                    <span>Based on signed {signedSow.sow_number ?? `v${signedSow.version}`} · v{signedSow.version}.0</span>
+                    <Link href={`/client/project/${project.id}/sow`} className="dx-link">View SOW</Link>
+                  </div>
+                )}
                 {nextPayment && (
                   <div className="ps-next">
                     <div className="ps-next-label">Next payment due</div>
@@ -791,6 +807,16 @@ export default function ClientPaymentsPage() {
                     </div>
                   </div>
                 )}
+                {invoices.length > 0 && (() => {
+                  const paidCount = invoices.filter((i) => scheduleStatus(i, today).key === 'paid').length;
+                  return (
+                    <div className="ps-summary">
+                      <div className="ps-summary-row"><span>Installments paid</span><strong>{paidCount} of {invoices.length}</strong></div>
+                      <div className="ps-summary-bar" aria-hidden="true"><span style={{ width: `${Math.round((paidCount / invoices.length) * 100)}%` }} /></div>
+                    </div>
+                  );
+                })()}
+                <div className="ps-cols" aria-hidden="true"><span>Installment</span><span>Amount</span><span>Status</span></div>
                 <ol className="ps-list">
                   {invoices.map((inv) => {
                     const status = scheduleStatus(inv, today);
@@ -799,9 +825,10 @@ export default function ClientPaymentsPage() {
                     const whenText = status.key === 'paid' && pay?.payment_date ? `Paid on ${formatDateLong(pay.payment_date)}` : inv.due_date ? `Due ${formatDateLong(inv.due_date)}` : 'Due before project completion';
                     return (
                       <li className={`ps-item ${status.key}${isNext ? ' next' : ''}`} key={inv.id}>
+                        <span className="ps-marker"><Icon name={status.key === 'paid' ? 'check' : status.key === 'pending' ? 'clock' : status.key === 'overdue' ? 'alert' : 'calendar'} size={14} /></span>
                         <div className="ps-body">
                           <div className="ps-name">{inv.description || humanizeType(inv.payment_type)}</div>
-                          <div className="ps-sub">{inv.percentage != null ? `${inv.percentage}% · ` : ''}{whenText}</div>
+                          <div className="ps-sub">{inv.percentage != null && <span className="ps-pct">{inv.percentage}%</span>}<span className="ps-when"><Icon name="calendar" size={12} />{whenText}</span></div>
                         </div>
                         <div className="ps-side">
                           <span className={`ps-status ${status.key}`}>
@@ -837,9 +864,8 @@ export default function ClientPaymentsPage() {
             <div className="dx-col">
               {/* ---- need help / trust ---- */}
               <section className="dx-card dx-trust">
-                <div className="dx-trust-head">
-                  <span className="dx-kpi-icon dx-tone-green"><Icon name="shield" size={20} /></span>
-                  <h2 className="dx-card-title">Secure &amp; transparent</h2>
+                <div className="dx-card-head">
+                  <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="shield" size={15} /></span>Secure &amp; transparent</h2>
                 </div>
                 <p className="dx-empty">Your payment information is only visible to you and your project team. Receipts are available once payments are confirmed. We never store your card or bank details.</p>
                 <a
@@ -852,6 +878,7 @@ export default function ClientPaymentsPage() {
                 </a>
               </section>
             </div>
+          </div>
           </div>
         </div>
       </PaymentsShell>

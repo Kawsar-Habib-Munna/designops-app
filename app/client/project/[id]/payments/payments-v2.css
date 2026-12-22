@@ -231,7 +231,7 @@
   .client-payments-root .dx-hero { flex-direction: column; align-items: stretch; gap: 0; padding: 24px 22px; border-radius: 18px; }
   /* title, project, then the ring, then the buttons */
   .client-payments-root .dx-hero-text { display: contents; }
-  .client-payments-root .dx-eyebrow, .client-payments-root .dx-title, .client-payments-root .dx-sub, .client-payments-root .dx-hero-project { order: 1; }
+  .client-payments-root .dx-eyebrow, .client-payments-root .dx-greet, .client-payments-root .dx-title, .client-payments-root .dx-sub, .client-payments-root .dx-hero-project { order: 1; }
   .client-payments-root .dx-hero-progress { order: 2; margin: 22px 0 4px; gap: 0; justify-content: space-between; width: 100%; }
   .client-payments-root .dx-hero-stats { gap: 12px; margin-left: auto; min-width: 140px; }
   .client-payments-root .dx-hero-actions { order: 3; }
@@ -531,3 +531,297 @@
 .client-payments-root .ps-next-for { font-size: 13.5px; font-weight: 600; color: var(--ink-soft); }
 .client-payments-root .ps-next-date { font-size: 13px; font-weight: 600; color: var(--ink); }
 .client-payments-root .ps-next-date.late { color: var(--danger); }
+
+/* ===== payments header: project label, a wallet mark with the title, progress in its own card ===== */
+.client-payments-root .dx-hero { background: linear-gradient(120deg, #f1ecfd 0%, #f7f4fe 45%, #ffffff 100%); border-color: #e4dcfa; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); border-radius: 16px; }
+.client-payments-root .dx-hero .dx-eyebrow { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 0; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.client-payments-root .dx-date-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+.client-payments-root .dx-greet { display: flex; align-items: center; gap: 16px; margin-top: 18px; }
+.client-payments-root .dx-greet-text { min-width: 0; }
+.client-payments-root .dx-greet .dx-title { font-size: 26px; font-weight: 800; }
+.client-payments-root .dx-greet .dx-sub { margin: 6px 0 0; }
+.client-payments-root .dx-pay-mark { width: 56px; height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--accent); color: #ffffff; }
+.client-payments-root .dx-hero-progress { padding: 20px 26px; background: #ffffff; border: 1px solid #e4dcfa; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04); }
+@media (max-width: 760px) { .client-payments-root .dx-greet { margin-top: 14px; } .client-payments-root .dx-pay-mark { width: 46px; height: 46px; border-radius: 13px; } .client-payments-root .dx-hero-progress { padding: 16px 18px; } }
+
+/* ===== simpler: plain white card, no tint, no mark, the progress without its own box ===== */
+.client-payments-root .dx-hero { background: #ffffff; border-color: var(--border); }
+.client-payments-root .dx-date-icon, .client-payments-root .dx-pay-mark { display: none; }
+.client-payments-root .dx-hero .dx-eyebrow { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.client-payments-root .dx-greet { margin-top: 8px; }
+.client-payments-root .dx-hero-progress { padding: 0; background: none; border: none; box-shadow: none; }
+.client-payments-root .dx-hero-stats li { border-left: 1px solid var(--border); }
+
+/* the ring, Paid and Outstanding sit together in one card */
+.client-payments-root .dx-hero-progress { padding: 20px 26px; background: #ffffff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04); }
+@media (max-width: 760px) { .client-payments-root .dx-hero-progress { padding: 16px 18px; } }
+
+/* a smaller ring */
+.client-payments-root .dx-hero-ring { width: 108px; height: 108px; }
+.client-payments-root .dx-ring-center strong { font-size: 20px; }
+.client-payments-root .dx-ring-center span { font-size: 10.5px; }
+.client-payments-root .dx-hero-progress { gap: 22px; padding: 16px 22px; }
+
+/* payment due: a heading strip with the due date, then the amount and one button */
+.client-payments-root .dx-action { display: block; padding: 0 24px 22px; background: #ffffff; border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); overflow: hidden; }
+.client-payments-root .dx-action-head { display: flex; align-items: center; gap: 8px; margin: 0 -24px; padding: 16px 24px; border-bottom: 1px solid var(--border-soft); }
+.client-payments-root .dx-action .dx-action-icon, .client-payments-root .dx-action:not(.ok) .dx-action-icon { width: 26px; height: 26px; border: none; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.client-payments-root .dx-action-head .dx-action-label { padding: 0; background: none; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; text-transform: none; color: var(--ink); }
+.client-payments-root .dx-action-due { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+.client-payments-root .dx-action-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-top: 20px; }
+.client-payments-root .dx-action-row .dx-action-body { flex: 1; min-width: 0; margin: 0; }
+.client-payments-root .dx-action-amount { font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.client-payments-root .dx-action-row .dx-action-title { margin-top: 8px; font-size: 14.5px; font-weight: 500; color: var(--ink-soft); }
+.client-payments-root .dx-action-row .dx-action-desc { margin: 4px 0 0; font-size: 13px; color: var(--ink-faint); }
+.client-payments-root .dx-action-row .dx-action-cta { flex-shrink: 0; }
+.client-payments-root .dx-action-row .dx-action-cta .btn { min-height: 44px; padding-left: 28px; padding-right: 28px; }
+@media (max-width: 640px) { .client-payments-root .dx-action-row { flex-direction: column; align-items: stretch; gap: 18px; } .client-payments-root .dx-action-row .dx-action-cta .btn { width: 100%; justify-content: center; } }
+
+/* progress, installments, schedule and the trust note share one row */
+.client-payments-root .dx-quad { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; align-items: stretch; }
+.client-payments-root .dx-quad .dx-pair, .client-payments-root .dx-quad .dx-cols, .client-payments-root .dx-quad .dx-col { display: contents; }
+.client-payments-root .dx-quad > * > .dx-card, .client-payments-root .dx-quad .dx-col > .dx-card { min-width: 0; }
+@media (max-width: 1200px) { .client-payments-root .dx-quad { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .client-payments-root .dx-quad { grid-template-columns: minmax(0, 1fr); gap: 18px; } }
+
+/* ===== the four cards: one clean, professional style ===== */
+.client-payments-root .dx-quad .dx-card { padding: 0 18px 18px; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); overflow: hidden; }
+.client-payments-root .dx-quad .dx-card-head { margin: 0 -18px 16px; padding: 16px 18px; border-bottom: 1px solid var(--border-soft); }
+.client-payments-root .dx-quad .dx-card-title { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+.client-payments-root .dx-title-ico { width: 26px; height: 26px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; background: var(--accent-soft); color: var(--accent); }
+.client-payments-root .dx-quad .dx-card-head .dx-row-sub { margin-top: 3px; font-size: 12px; font-weight: 400; }
+.client-payments-root .dx-quad .dx-card .dx-link { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+.client-payments-root .dx-quad .dx-card .dx-link:hover { color: var(--accent); text-decoration: none; }
+
+/* progress: a smaller ring and a tidy legend */
+.client-payments-root .dx-quad .pg-donut { margin: 0 0 18px; }
+.client-payments-root .dx-quad .pg-donut .pm-ring { width: 128px; height: 128px; }
+.client-payments-root .dx-quad .pg-donut .pm-ring svg { width: 100%; height: 100%; }
+.client-payments-root .dx-quad .pm-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.client-payments-root .dx-quad .pm-legend li { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-top: 1px dashed var(--border); font-size: 13px; color: var(--ink-soft); }
+.client-payments-root .dx-quad .pm-legend li:first-child { border-top: none; padding-top: 0; }
+.client-payments-root .dx-quad .pm-legend-count { color: var(--ink-faint); font-size: 12px; }
+.client-payments-root .dx-quad .pm-legend-amount { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink); }
+
+/* installments: lighter bars */
+.client-payments-root .dx-quad .pm-bar-value { font-size: 12px; font-weight: 600; }
+.client-payments-root .dx-quad .pm-bar-label { font-size: 11.5px; color: var(--ink-soft); }
+.client-payments-root .dx-quad .pm-bar-status { font-size: 11px; }
+
+/* schedule: a narrow single-column list, dashed rows, no outer box */
+.client-payments-root .dx-quad .ps-next { margin: 0 0 14px; padding: 12px 14px; border: 1px dashed #d9ccf8; border-radius: 12px; background: #faf8fe; }
+.client-payments-root .dx-quad .ps-next-label { margin-bottom: 4px; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--accent); }
+.client-payments-root .dx-quad .ps-next-row { flex-direction: column; align-items: flex-start; gap: 4px; }
+.client-payments-root .dx-quad .ps-next-amount { font-size: 18px; font-weight: 600; }
+.client-payments-root .dx-quad .ps-next-for { font-size: 12.5px; font-weight: 500; }
+.client-payments-root .dx-quad .ps-next-date { font-size: 12px; font-weight: 500; color: var(--ink-soft); }
+.client-payments-root .dx-quad .ps-list { border: none; border-radius: 0; }
+.client-payments-root .dx-quad .ps-item, .client-payments-root .dx-quad .ps-item:first-child { grid-template-columns: minmax(0, 1fr); row-gap: 8px; padding: 14px 0; border-top: 1px dashed var(--border); }
+.client-payments-root .dx-quad .ps-item:first-child { border-top: none; padding-top: 0; }
+.client-payments-root .dx-quad .ps-item:last-child { padding-bottom: 0; }
+.client-payments-root .dx-quad .ps-name { font-size: 13.5px; font-weight: 600; line-height: 1.35; }
+.client-payments-root .dx-quad .ps-sub { font-size: 12px; }
+.client-payments-root .dx-quad .ps-side { flex-direction: row; align-items: center; justify-content: space-between; }
+.client-payments-root .dx-quad .ps-amount { font-size: 14px; font-weight: 600; }
+.client-payments-root .dx-quad .ps-actions .btn { flex: 1; justify-content: center; }
+
+/* trust note */
+.client-payments-root .dx-quad .dx-trust { gap: 0; }
+.client-payments-root .dx-quad .dx-trust .dx-empty { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ink-soft); text-align: left; padding: 0; }
+.client-payments-root .dx-quad .dx-trust .btn { margin-top: 18px; width: 100%; justify-content: center; }
+
+/* ===== payment schedule: just the rows, name and date on the left, amount and status on the right ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-next { display: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child { grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; row-gap: 10px; align-items: center; padding: 14px 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:first-child { padding-top: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-side { flex-direction: column; align-items: flex-end; gap: 2px; }
+.client-payments-root .dx-quad #payment-schedule .ps-amount { order: 0; font-size: 14px; font-weight: 600; }
+.client-payments-root .dx-quad #payment-schedule .ps-status { order: 1; font-size: 11.5px; font-weight: 600; line-height: 1.3; }
+.client-payments-root .dx-quad #payment-schedule .ps-status-icon { display: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-sub { font-size: 12px; color: var(--ink-faint); }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 1 / -1; }
+
+/* ===== schedule as a timeline with a progress summary ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-summary { margin-bottom: 18px; padding: 12px 14px; border-radius: 12px; background: #f7f6fb; }
+.client-payments-root .dx-quad #payment-schedule .ps-summary-row { display: flex; align-items: center; justify-content: space-between; font-size: 12.5px; color: var(--ink-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-summary-row strong { font-size: 13px; font-weight: 600; color: var(--ink); }
+.client-payments-root .dx-quad #payment-schedule .ps-summary-bar { height: 6px; margin-top: 10px; border-radius: 999px; background: #e4e2ee; overflow: hidden; }
+.client-payments-root .dx-quad #payment-schedule .ps-summary-bar span { display: block; height: 100%; border-radius: 999px; background: var(--positive); }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child { position: relative; grid-template-columns: 32px minmax(0, 1fr) auto; column-gap: 12px; padding: 0 0 20px; border-top: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:first-child { padding-top: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child { padding-bottom: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item::before { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: var(--border); }
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child::before { display: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.paid::before { background: var(--positive); }
+.client-payments-root .dx-quad #payment-schedule .ps-marker { width: 32px; height: 32px; grid-row: 1; position: relative; z-index: 1; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #f1f0f6; color: var(--ink-faint); }
+.client-payments-root .dx-quad #payment-schedule .ps-item.paid .ps-marker { background: var(--positive-soft); color: var(--positive); }
+.client-payments-root .dx-quad #payment-schedule .ps-item.pending .ps-marker { background: var(--warning-soft); color: var(--warning); }
+.client-payments-root .dx-quad #payment-schedule .ps-item.upcoming .ps-marker { background: var(--accent-soft); color: var(--accent); }
+.client-payments-root .dx-quad #payment-schedule .ps-item.overdue .ps-marker { background: var(--danger-soft); color: var(--danger); }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 2 / -1; }
+.client-payments-root .dx-quad #payment-schedule .ps-status { padding: 2px 8px; border-radius: 999px; background: #f1f0f6; }
+.client-payments-root .dx-quad #payment-schedule .ps-status.paid { background: var(--positive-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-status.pending { background: var(--warning-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-status.upcoming { background: var(--accent-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-status.overdue { background: var(--danger-soft); }
+
+/* the SOW source and its link share one line */
+.client-payments-root .dx-quad #payment-schedule .ps-source { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; font-size: 12px; color: var(--ink-faint); white-space: nowrap; }
+.client-payments-root .dx-quad #payment-schedule .ps-source span { overflow: hidden; text-overflow: ellipsis; }
+.client-payments-root .dx-quad #payment-schedule .ps-source .dx-link { flex-shrink: 0; font-size: 12px; font-weight: 600; color: var(--accent); }
+
+/* Payment progress and Payment schedule come first, side by side; Installments and the trust note follow */
+.client-payments-root .dx-quad .dx-pair > .dx-card:first-child { order: 1; }
+.client-payments-root .dx-quad #payment-schedule { order: 2; }
+.client-payments-root .dx-quad .dx-pair > .dx-card:nth-child(2) { order: 3; }
+.client-payments-root .dx-quad .dx-trust { order: 4; }
+
+/* Installments goes to the bottom, as one full-width card */
+.client-payments-root .dx-quad { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.client-payments-root .dx-quad .dx-trust { order: 3; }
+.client-payments-root .dx-quad .dx-pair > .dx-card:nth-child(2) { order: 4; grid-column: 1 / -1; }
+@media (max-width: 1100px) {
+  .client-payments-root .dx-quad { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .client-payments-root .dx-quad .dx-trust { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) { .client-payments-root .dx-quad { grid-template-columns: minmax(0, 1fr); } }
+
+/* row 1: progress + schedule; row 2: installments + the trust note */
+.client-payments-root .dx-quad { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.client-payments-root .dx-quad .dx-pair > .dx-card:first-child { order: 1; grid-column: span 3; }
+.client-payments-root .dx-quad #payment-schedule { order: 2; grid-column: span 3; }
+.client-payments-root .dx-quad .dx-pair > .dx-card:nth-child(2) { order: 3; grid-column: span 4; }
+.client-payments-root .dx-quad .dx-trust { order: 4; grid-column: span 2; }
+@media (max-width: 1100px) {
+  .client-payments-root .dx-quad .dx-pair > .dx-card:nth-child(2), .client-payments-root .dx-quad .dx-trust { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+  .client-payments-root .dx-quad { grid-template-columns: minmax(0, 1fr); }
+  .client-payments-root .dx-quad .dx-pair > .dx-card:first-child, .client-payments-root .dx-quad #payment-schedule { grid-column: 1 / -1; }
+}
+
+/* ===== payment schedule as a clean table: installment | amount | status ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-cols { display: grid; grid-template-columns: minmax(0, 1fr) 92px 98px; column-gap: 12px; padding: 0 0 10px; border-bottom: 1px solid var(--border-soft); font-size: 11.5px; font-weight: 600; color: var(--ink-faint); }
+.client-payments-root .dx-quad #payment-schedule .ps-cols span:nth-child(2) { text-align: right; }
+.client-payments-root .dx-quad #payment-schedule .ps-cols span:nth-child(3) { text-align: center; }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child { grid-template-columns: minmax(0, 1fr) 92px 98px; column-gap: 12px; row-gap: 10px; align-items: center; padding: 14px 0; border-top: none; border-bottom: 1px dashed var(--border); }
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child { border-bottom: none; padding-bottom: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item::before, .client-payments-root .dx-quad #payment-schedule .ps-marker { display: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-side { display: contents; }
+.client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: 2; grid-row: 1; text-align: right; font-size: 14px; font-weight: 600; color: var(--ink); }
+.client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: 3; grid-row: 1; justify-self: center; padding: 3px 10px; font-size: 11.5px; font-weight: 600; }
+.client-payments-root .dx-quad #payment-schedule .ps-body { grid-column: 1; grid-row: 1; }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 1 / -1; grid-row: 2; }
+@media (max-width: 520px) { .client-payments-root .dx-quad #payment-schedule .ps-cols { display: none; } .client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child { grid-template-columns: minmax(0, 1fr) auto; } .client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: 2; grid-row: 2; } .client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: 2; } }
+
+/* ===== payment schedule fills the full card height ===== */
+.client-payments-root .dx-quad #payment-schedule { display: flex; flex-direction: column; }
+.client-payments-root .dx-quad #payment-schedule .ps-list { flex: 1; display: flex; flex-direction: column; margin: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child { flex: 1; align-content: center; }
+
+/* ===== payment schedule: numbered installment tiles ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-cols { display: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-list { counter-reset: ps; gap: 10px; }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child { counter-increment: ps; flex: 1; display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; column-gap: 12px; row-gap: 10px; align-items: center; align-content: center; padding: 14px; border: 1px solid var(--border-soft); border-radius: 14px; background: #fff; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child { padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-item::before { content: counter(ps); display: grid; place-items: center; grid-column: 1; grid-row: 1; width: 34px; height: 34px; border-radius: 50%; background: #f3f0fa; color: var(--accent); font-size: 13px; font-weight: 600; position: static; border: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.paid::before { content: "\2713"; background: #e8f6ee; color: #1f8a4c; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.next, .client-payments-root .dx-quad #payment-schedule .ps-item.overdue { border-color: #d9ccf8; background: #faf8fe; }
+.client-payments-root .dx-quad #payment-schedule .ps-body { grid-column: 2; grid-row: 1; }
+.client-payments-root .dx-quad #payment-schedule .ps-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+.client-payments-root .dx-quad #payment-schedule .ps-sub { margin-top: 2px; font-size: 12px; color: var(--ink-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; grid-column: 3; grid-row: 1; }
+.client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: auto; grid-row: auto; order: -1; font-size: 15px; font-weight: 600; text-align: right; }
+.client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: auto; grid-row: auto; justify-self: auto; }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 2 / -1; grid-row: 2; }
+
+/* ===== payment progress: legend to the right of the ring ===== */
+.client-payments-root .dx-quad .dx-pair > .dx-card:has(.pg-donut) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 24px; align-items: center; align-content: start; }
+.client-payments-root .dx-quad .dx-pair > .dx-card:has(.pg-donut) > .dx-card-head { grid-column: 1 / -1; }
+.client-payments-root .dx-quad .dx-pair > .dx-card:has(.pg-donut) .pg-donut { margin: 0; }
+.client-payments-root .dx-quad .dx-pair > .dx-card:has(.pg-donut) .pm-legend { min-width: 0; }
+@media (max-width: 520px) { .client-payments-root .dx-quad .dx-pair > .dx-card:has(.pg-donut) { grid-template-columns: minmax(0, 1fr); } .client-payments-root .dx-quad .dx-pair > .dx-card:has(.pg-donut) .pg-donut { margin-bottom: 18px; } }
+
+/* ===== installment tile: percentage chip + dated line, big amount ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+.client-payments-root .dx-quad #payment-schedule .ps-pct { padding: 1px 8px; border-radius: 999px; background: #f3f0fa; color: var(--accent); font-size: 11.5px; font-weight: 600; }
+.client-payments-root .dx-quad #payment-schedule .ps-when { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-soft); }
+.client-payments-root .dx-quad #payment-schedule .ps-amount { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.client-payments-root .dx-quad #payment-schedule .ps-item { padding: 18px 16px; }
+
+/* ===== payment schedule: stepper (numbered steps joined by a line) ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-source { margin: 0 0 14px; padding: 0; border: none; background: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-summary { margin: 0 0 20px; padding: 14px 16px; border: 1px solid var(--border-soft); border-radius: 14px; background: #faf8fe; }
+.client-payments-root .dx-quad #payment-schedule .ps-list { gap: 0; padding: 0; position: relative; }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child, .client-payments-root .dx-quad #payment-schedule .ps-item:last-child { position: relative; flex: 1; padding: 0 0 22px 0; border: none; border-radius: 0; background: none; column-gap: 14px; align-items: start; align-content: start; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child { padding-bottom: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item::before { align-self: start; z-index: 1; box-shadow: 0 0 0 4px #fff; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:not(:last-child)::after { content: ""; position: absolute; left: 16px; top: 38px; bottom: 4px; width: 0; border-left: 1.5px dashed #d9ccf8; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.paid:not(:last-child)::after { border-left: 1.5px solid #bfe6cf; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.next::before, .client-payments-root .dx-quad #payment-schedule .ps-item.overdue::before { background: var(--accent); color: #fff; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.next, .client-payments-root .dx-quad #payment-schedule .ps-item.overdue { background: none; border: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-body { padding-top: 1px; }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { margin-top: 2px; }
+
+/* ===== payment schedule: cleaner, quieter ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-source { font-size: 12px; color: var(--ink-faint); }
+.client-payments-root .dx-quad #payment-schedule .ps-summary { padding: 0 0 18px; margin: 0 0 22px; border: none; border-bottom: 1px dashed var(--border); border-radius: 0; background: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-summary-row { font-size: 13px; }
+.client-payments-root .dx-quad #payment-schedule .ps-item { padding-bottom: 28px; }
+.client-payments-root .dx-quad #payment-schedule .ps-item::before { width: 32px; height: 32px; background: #fff; border: 1.5px solid #d9ccf8; box-shadow: 0 0 0 4px #fff; font-size: 12.5px; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.paid::before { border-color: #bfe6cf; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.next::before, .client-payments-root .dx-quad #payment-schedule .ps-item.overdue::before { border-color: var(--accent); }
+.client-payments-root .dx-quad #payment-schedule .ps-item:not(:last-child)::after { top: 36px; bottom: 2px; }
+.client-payments-root .dx-quad #payment-schedule .ps-pct { padding: 0; background: none; color: var(--ink-soft); font-weight: 500; }
+.client-payments-root .dx-quad #payment-schedule .ps-pct::after { content: " \00b7"; }
+.client-payments-root .dx-quad #payment-schedule .ps-when svg { display: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-sub { gap: 4px; margin-top: 3px; }
+.client-payments-root .dx-quad #payment-schedule .ps-name { font-size: 14px; }
+.client-payments-root .dx-quad #payment-schedule .ps-amount { font-size: 16px; }
+
+/* ===== fix: step circle was hidden on the last item ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child::before, .client-payments-root .dx-quad #payment-schedule .ps-item.paid:last-child::before { display: grid; }
+.client-payments-root .dx-quad #payment-schedule .ps-item.paid::before { background: #fff; color: var(--positive); }
+.client-payments-root .dx-quad #payment-schedule .ps-item.next::before, .client-payments-root .dx-quad #payment-schedule .ps-item.overdue::before { background: var(--accent); color: #fff; border-color: var(--accent); }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 2 / -1; }
+.client-payments-root .dx-quad #payment-schedule .ps-actions .btn { width: auto; min-width: 120px; }
+
+/* ===== payment schedule: final table layout (installment | amount | status) ===== */
+.client-payments-root .dx-quad #payment-schedule .ps-cols { display: grid; grid-template-columns: minmax(0, 1fr) 92px 98px; column-gap: 12px; padding: 0 0 10px; border-bottom: 1px solid var(--border-soft); font-size: 11.5px; font-weight: 600; color: var(--ink-faint); }
+.client-payments-root .dx-quad #payment-schedule .ps-cols span:nth-child(2) { text-align: right; }
+.client-payments-root .dx-quad #payment-schedule .ps-cols span:nth-child(3) { text-align: center; }
+.client-payments-root .dx-quad #payment-schedule .ps-list { gap: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child, .client-payments-root .dx-quad #payment-schedule .ps-item:last-child, .client-payments-root .dx-quad #payment-schedule .ps-item.next, .client-payments-root .dx-quad #payment-schedule .ps-item.overdue { display: grid; grid-template-columns: minmax(0, 1fr) 92px 98px; column-gap: 12px; row-gap: 10px; align-items: center; align-content: center; flex: 1; padding: 14px 0; border: none; border-bottom: 1px dashed var(--border); border-radius: 0; background: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-item:last-child { border-bottom: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-item::before, .client-payments-root .dx-quad #payment-schedule .ps-item:last-child::before, .client-payments-root .dx-quad #payment-schedule .ps-item.paid::before, .client-payments-root .dx-quad #payment-schedule .ps-item::after, .client-payments-root .dx-quad #payment-schedule .ps-item:not(:last-child)::after { display: none; content: none; }
+.client-payments-root .dx-quad #payment-schedule .ps-body { grid-column: 1; grid-row: 1; padding: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-side { display: contents; }
+.client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: 2; grid-row: 1; order: 0; text-align: right; font-size: 14px; font-weight: 600; }
+.client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: 3; grid-row: 1; justify-self: center; }
+.client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 1 / -1; grid-row: 2; margin: 0; }
+.client-payments-root .dx-quad #payment-schedule .ps-summary { margin: 0 0 18px; }
+@media (max-width: 520px) { .client-payments-root .dx-quad #payment-schedule .ps-cols { display: none; } .client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child, .client-payments-root .dx-quad #payment-schedule .ps-item:last-child { grid-template-columns: minmax(0, 1fr) auto; } .client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: 2; } .client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: 2; grid-row: 2; } }
+
+/* ===== trust card: button pinned to the bottom ===== */
+.client-payments-root .dx-quad .dx-trust { display: flex; flex-direction: column; }
+.client-payments-root .dx-quad .dx-trust .btn { margin-top: auto; width: 100%; justify-content: center; }
+.client-payments-root .dx-quad .dx-trust .dx-empty { margin-bottom: 16px; }
+
+/* ===== mobile: status no longer sits on top of the Pay now button ===== */
+@media (max-width: 520px) {
+  .client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child, .client-payments-root .dx-quad #payment-schedule .ps-item:last-child { grid-template-columns: minmax(0, 1fr) auto; row-gap: 8px; }
+  .client-payments-root .dx-quad #payment-schedule .ps-body { grid-column: 1; grid-row: 1; }
+  .client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: 2; grid-row: 1; }
+  .client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: 1; grid-row: 2; justify-self: start; }
+  .client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 1 / -1; grid-row: 3; }
+  .client-payments-root .dx-quad #payment-schedule .ps-actions .btn { width: 100%; }
+}
+
+/* ===== mobile: the status stays in the deposit block (under the amount), the button sits below ===== */
+@media (max-width: 520px) {
+  .client-payments-root .dx-quad #payment-schedule .ps-item, .client-payments-root .dx-quad #payment-schedule .ps-item:first-child, .client-payments-root .dx-quad #payment-schedule .ps-item:last-child { row-gap: 6px; }
+  .client-payments-root .dx-quad #payment-schedule .ps-body { grid-row: 1 / span 2; align-self: start; }
+  .client-payments-root .dx-quad #payment-schedule .ps-amount { grid-column: 2; grid-row: 1; }
+  .client-payments-root .dx-quad #payment-schedule .ps-status { grid-column: 2; grid-row: 2; justify-self: end; }
+  .client-payments-root .dx-quad #payment-schedule .ps-actions { grid-column: 1 / -1; grid-row: 3; margin-top: 6px; }
+}

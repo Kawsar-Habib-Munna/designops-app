@@ -26,11 +26,14 @@ import { pickNextDue } from '@/lib/nextPayment';
 function formatBnDate(d: string | null | undefined): string {
   return d ? new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 }
-import { currencySymbol } from '@/lib/currency';
+import { currencySymbol, formatMoney } from '@/lib/currency';
 import { uploadFileToDrive } from '@/lib/driveUpload';
 import SignInScreen from '@/app/components/SignInScreen';
 import RichTextField from '@/app/components/RichTextField';
 import ReceiptPreviewModal from '@/app/components/ReceiptPreviewModal';
+import PaymentRequestDocument from '@/app/components/PaymentRequestDocument';
+import ShareLinkButtons from '@/app/components/ShareLinkButtons';
+import { paymentLinkPath } from '@/lib/shareLinks';
 
 const ICON_PATHS: Record<string, string> = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/>',
@@ -61,6 +64,8 @@ const ICON_PATHS: Record<string, string> = {
   upload: '<path d="M12 3v12"/><path d="M7 8l5-5 5 5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
   download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
 };
 type IconName = keyof typeof ICON_PATHS;
 function Icon({ name, size = 16 }: { name: IconName; size?: number }) {
@@ -91,7 +96,7 @@ function toOne<T>(v: T | T[] | null | undefined): T | null {
 }
 
 type ProfileRow = { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url?: string | null; behance_url?: string | null; linkedin_url?: string | null };
-type ClientBrief = { company_name: string; primary_contact: string | null };
+type ClientBrief = { company_name: string; primary_contact: string | null; contact_phone?: string | null };
 type ProjectBrief = { id: string; name: string; client_id: string | null; budget: number | null; clients: ClientBrief | ClientBrief[] | null };
 type SowBrief = { id: string; status: string; sow_number: string | null; version: number; project_value: number | null; currency: string | null };
 type MilestoneRow = { id: string; title: string };
@@ -255,6 +260,7 @@ export default function AdminPaymentsPage() {
 
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [cancelTargetId, setCancelTargetId] = useState<string | null>(null);
+  const [viewingRequest, setViewingRequest] = useState<Invoice | null>(null);
   const [viewingReceipt, setViewingReceipt] = useState<{ inv: Invoice; submission: Payment } | null>(null);
   const [cancelling, setCancelling] = useState(false);
 
@@ -263,7 +269,7 @@ export default function AdminPaymentsPage() {
 
     async function run() {
       const [projectRes, sowRes, milestonesRes, invoicesRes, paymentsRes, profileRes] = await Promise.all([
-        supabase.from('projects').select('id, name, client_id, budget, clients(company_name, primary_contact)').eq('id', projectId).maybeSingle(),
+        supabase.from('projects').select('id, name, client_id, budget, clients(company_name, primary_contact, contact_phone)').eq('id', projectId).maybeSingle(),
         supabase.from('sows').select('id, status, sow_number, version, project_value, currency').eq('project_id', projectId).order('version', { ascending: false }),
         supabase.from('milestones').select('id, title').eq('project_id', projectId).order('position'),
         supabase.from('invoices').select('*').eq('project_id', projectId).order('created_at', { ascending: false }),
@@ -341,6 +347,9 @@ export default function AdminPaymentsPage() {
     setUploadingDoc(false);
   }
 
+  // a request already sent to the client: saving changes keeps it sent (no new request date, no back to draft)
+  const editingSent = !!editingId && invoices.find((i) => i.id === editingId)?.status === 'pending';
+
   async function handleSave(sendNow: boolean) {
     if (!amountNum || amountNum <= 0) {
       setFormError('Please enter a valid amount greater than 0.');
@@ -379,7 +388,8 @@ export default function AdminPaymentsPage() {
       notify_client: fNotify,
       status: sendNow ? 'pending' : 'draft',
     };
-    if (sendNow) payload.sent_at = new Date().toISOString();
+    if (editingSent) delete payload.status;
+    else if (sendNow) payload.sent_at = new Date().toISOString();
     if (requestNumber) payload.request_number = requestNumber;
 
     const { error: saveError } = editingId ? await supabase.from('invoices').update(payload).eq('id', editingId) : await supabase.from('invoices').insert({ ...payload, created_by: user!.id });
@@ -392,10 +402,10 @@ export default function AdminPaymentsPage() {
 
     await supabase.from('activity_log').insert({
       actor_id: user!.id,
-      action: sendNow ? 'payment_requested' : 'payment_draft_saved',
+      action: editingSent ? 'payment_updated' : sendNow ? 'payment_requested' : 'payment_draft_saved',
       entity_type: 'client',
       entity_id: project.client_id,
-      detail: sendNow ? `${fType} — ${currency} ${amountNum.toLocaleString('en-US')} পেমেন্ট রিকোয়েস্ট পাঠানো হয়েছে` : `${fType} পেমেন্ট রিকোয়েস্ট ড্রাফট সেভ করা হয়েছে`,
+      detail: editingSent ? `${fType} — ${currency} ${amountNum.toLocaleString('en-US')} পেমেন্ট রিকোয়েস্ট আপডেট করা হয়েছে` : sendNow ? `${fType} — ${currency} ${amountNum.toLocaleString('en-US')} পেমেন্ট রিকোয়েস্ট পাঠানো হয়েছে` : `${fType} পেমেন্ট রিকোয়েস্ট ড্রাফট সেভ করা হয়েছে`,
     });
 
     setMode('list');
@@ -737,7 +747,8 @@ export default function AdminPaymentsPage() {
                               const submission = payments.find((p) => p.invoice_id === inv.id);
                               const canCancel = !['paid', 'cancelled', 'failed', 'refunded'].includes(inv.status);
                               const late = inv.status === 'pending' && !!inv.due_date && inv.due_date < todayISO();
-                              const hasActions = inv.status === 'draft' || inv.status === 'processing' || (inv.status === 'paid' && !!submission) || canCancel;
+                              const canViewRequest = inv.status !== 'draft';
+                              const hasActions = canViewRequest || inv.status === 'draft' || inv.status === 'processing' || (inv.status === 'paid' && !!submission) || canCancel;
                               const showMore = !!submission || hasActions;
                               const isOpen = showMore && (reqOpen[inv.id] ?? inv.status === 'processing');
                               const toggle = () => setReqOpen((m) => ({ ...m, [inv.id]: !isOpen }));
@@ -813,6 +824,23 @@ export default function AdminPaymentsPage() {
                                                   Review Submission
                                                 </button>
                                               )}
+                                              {inv.status === 'pending' && (
+                                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEditor(inv)}>
+                                                  <Icon name="edit" size={14} /> Edit
+                                                </button>
+                                              )}
+                                              {inv.status === 'pending' && project && (
+                                                <ShareLinkButtons
+                                                  path={paymentLinkPath(project.id, inv.id)}
+                                                  phone={Array.isArray(project.clients) ? project.clients[0]?.contact_phone : project.clients?.contact_phone}
+                                                  message={(link) => `Hi ${(Array.isArray(project.clients) ? project.clients[0]?.primary_contact : project.clients?.primary_contact) ?? ''}, your payment request${inv.request_number ? ` ${inv.request_number}` : ''} for ${project.name} (${formatMoney(inv.amount, inv.currency)}) is ready. You can view the details and confirm your payment here: ${link}`}
+                                                />
+                                              )}
+                                              {canViewRequest && (
+                                                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setViewingRequest(inv)}>
+                                                  <Icon name="eye" size={14} /> View Request
+                                                </button>
+                                              )}
                                               {inv.status === 'paid' && submission && (
                                                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setViewingReceipt({ inv, submission })}>
                                                   View Receipt
@@ -849,11 +877,13 @@ export default function AdminPaymentsPage() {
                         <button className="btn btn-ghost btn-sm" onClick={() => setMode('list')} disabled={saving !== null}>
                           Cancel
                         </button>
-                        <button className="btn btn-ghost btn-sm" onClick={() => handleSave(false)} disabled={saving !== null}>
-                          {saving === 'draft' ? 'সেভ হচ্ছে…' : 'Save Draft'}
-                        </button>
+                        {!editingSent && (
+                          <button className="btn btn-ghost btn-sm" onClick={() => handleSave(false)} disabled={saving !== null}>
+                            {saving === 'draft' ? 'সেভ হচ্ছে…' : 'Save Draft'}
+                          </button>
+                        )}
                         <button className="btn btn-accent btn-sm" onClick={() => handleSave(true)} disabled={saving !== null}>
-                          {saving === 'send' ? 'পাঠানো হচ্ছে…' : 'Send Payment Request'}
+                          {saving === 'send' ? 'সেভ হচ্ছে…' : editingSent ? 'Save Changes' : 'Send Payment Request'}
                         </button>
                       </div>
                     </div>
@@ -1034,11 +1064,13 @@ export default function AdminPaymentsPage() {
                             </div>
                             <div className="pay-sum-actions">
                               <button className="btn btn-accent" onClick={() => handleSave(true)} disabled={saving !== null}>
-                                {saving === 'send' ? 'পাঠানো হচ্ছে…' : 'Send Payment Request'}
+                                {saving === 'send' ? 'সেভ হচ্ছে…' : editingSent ? 'Save Changes' : 'Send Payment Request'}
                               </button>
-                              <button className="btn btn-ghost" onClick={() => handleSave(false)} disabled={saving !== null}>
-                                {saving === 'draft' ? 'সেভ হচ্ছে…' : 'Save Draft'}
-                              </button>
+                              {!editingSent && (
+                                <button className="btn btn-ghost" onClick={() => handleSave(false)} disabled={saving !== null}>
+                                  {saving === 'draft' ? 'সেভ হচ্ছে…' : 'Save Draft'}
+                                </button>
+                              )}
                             </div>
                           </div>
                             <div className="summary-card pay-note-card">
@@ -1220,6 +1252,34 @@ export default function AdminPaymentsPage() {
             </div>
           </div>
         </div>
+      )}
+      {viewingRequest && project && (
+        <ReceiptPreviewModal
+          title={`${viewingRequest.request_number ?? 'Payment request'}.pdf`}
+          subtitle="Payment Request"
+          onClose={() => setViewingRequest(null)}
+          doc={
+            <PaymentRequestDocument
+              data={{
+                requestNumber: viewingRequest.request_number,
+                sentText: formatDateLong(viewingRequest.sent_at ?? viewingRequest.created_at),
+                dueText: viewingRequest.due_date ? formatDateLong(viewingRequest.due_date) : null,
+                clientName: client?.primary_contact ?? client?.company_name ?? '—',
+                company: client?.primary_contact ? client.company_name : null,
+                projectName: project.name,
+                typeLabel: humanizeType(viewingRequest.payment_type),
+                description: viewingRequest.description || humanizeType(viewingRequest.payment_type),
+                currency: viewingRequest.currency,
+                amount: viewingRequest.amount,
+                percentage: viewingRequest.percentage,
+                paymentMethod: viewingRequest.payment_method,
+                instructions: viewingRequest.client_instructions,
+                statusLabel: statusMeta(viewingRequest).label,
+                projectTotal: projectValue,
+              }}
+            />
+          }
+        />
       )}
       {viewingReceipt && project && (
         <ReceiptPreviewModal

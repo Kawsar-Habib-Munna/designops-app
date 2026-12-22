@@ -707,3 +707,27 @@
 .client-signin-root.client-portal .field-row-between { margin: 2px 0 16px; }
 .client-signin-root.client-portal .forgot-link { font-size: 12.5px; font-weight: 600; color: var(--accent); }
 .client-signin-root.client-portal .remember-label { font-size: 12.5px; }
+
+/* the sign-in page always uses the light theme, even when the system is in dark mode */
+.client-portal.client-signin-root {
+  --bg: #f2f1f2;
+  --surface: #ffffff;
+  --border: #d5d4d7;
+  --ink: #323135;
+  --ink-soft: #6d6a72;
+  --ink-faint: #939197;
+  --accent: #7c3aed;
+  --accent-hover: #7135d8;
+  --accent-soft: #f2ebfd;
+  --danger: #e5484d;
+  --danger-soft: #fcebec;
+  --positive: #10b981;
+  --positive-soft: #e7f8f2;
+  --shadow-lg: 0 12px 32px rgba(16, 16, 20, 0.1);
+  --focus-line: #6d6a72;
+  color-scheme: light;
+}
+
+/* focused fields: thin grey border instead of the purple ring */
+.client-signin-root.client-portal .cp-input:focus, .client-signin-root.client-portal .cp-input:focus-visible { outline: none; border-color: var(--focus-line); box-shadow: none; }
+.client-signin-root.client-portal .field-input-wrap:focus-within .field-icon { color: var(--ink-faint); }

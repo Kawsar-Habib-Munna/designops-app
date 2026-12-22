@@ -25,7 +25,7 @@
 /* dark mode: client-shared.css switches --ink to near-white under prefers-color-scheme: dark, but the light
    blue values above are fixed - without these overrides the field text is near-white on light blue (unreadable).
    Same blue palette, dark tones; --border/--surface/--ink come from client-shared.css's dark tokens. */
-@media (prefers-color-scheme: dark) {
+@media not all {
   .client-onboarding-root {
     --accent: #7b93f8;
     --accent-hover: #93a7fa;
@@ -400,8 +400,8 @@
 .client-onboarding-root .field-input:focus,
 .client-onboarding-root .field-select:focus,
 .client-onboarding-root .field-textarea:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus-line);
+  box-shadow: none;
   background: var(--surface);
 }
 .client-onboarding-root .field-input:disabled {
@@ -826,7 +826,7 @@
   --surface-muted: #faf9fc;
   --bg: #f2f1f2;
 }
-@media (prefers-color-scheme: dark) {
+@media not all {
   .client-onboarding-root.client-portal {
     --accent: #9661f1;
     --accent-hover: #a77bf3;
@@ -871,7 +871,7 @@
 .client-onboarding-root.client-portal .field-textarea:hover { border-color: #d4cfe0; }
 .client-onboarding-root.client-portal .field-input:focus,
 .client-onboarding-root.client-portal .field-select:focus,
-.client-onboarding-root.client-portal .field-textarea:focus { background-color: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.client-onboarding-root.client-portal .field-textarea:focus { background-color: var(--surface); border-color: var(--focus-line); box-shadow: none; }
 .client-onboarding-root.client-portal .radio-pill,
 .client-onboarding-root.client-portal .check-row { border-radius: 10px; border-color: #e6e3ec; }
 .client-onboarding-root.client-portal .btn { min-height: 42px; border-radius: 10px; font-size: 13.5px; }

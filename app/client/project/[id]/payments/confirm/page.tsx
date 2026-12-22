@@ -18,6 +18,7 @@ import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchOwnClient, type ClientRecord } from '@/lib/clientPortal';
 import { formatDateTime, formatDateLong, todayISO } from '@/lib/format';
+import { formatMoney } from '@/lib/currency';
 import { uploadFileToDrive, driveThumbnailUrl } from '@/lib/driveUpload';
 import RichText from '@/app/components/RichText';
 import '../../../../client-shared.css';
@@ -33,10 +34,42 @@ const ICONS: Record<string, string> = {
   logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/>',
   menu: '<path d="M3 6h18"/><path d="M3 12h18"/><path d="M3 18h18"/>',
   close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  check: '<path d="m5 12 5 5 9-10"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17h.01"/>',
 };
+// one clean line style for every icon: thin round strokes, no tinted fills
+const PLAIN_FILL = / fill="currentColor" fill-opacity="0\.\d+"/g;
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: (ICONS[name] ?? '').replace(PLAIN_FILL, '') }} />;
+}
+
+// "Account Holder Name : Name" lines become label / value rows; null when the text is not made of such lines
+function payRows(text: string): { label: string; value: string }[] | null {
+  const lines = text.split(/\n+/).map((l) => l.replace(/\*\*|__/g, '').replace(/^\s*[-•*]\s+/, '').trim()).filter(Boolean);
+  const rows = lines.map((l) => {
+    const i = l.indexOf(':');
+    return i > 0 ? { label: l.slice(0, i).trim().replace(/\.$/, ''), value: l.slice(i + 1).trim() } : null;
+  });
+  return rows.length > 0 && rows.every((r) => r && r.value) ? (rows as { label: string; value: string }[]) : null;
+}
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [done, setDone] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setDone(true);
+      setTimeout(() => setDone(false), 1500);
+    } catch {
+      /* clipboard unavailable */
+    }
+  }
+  return (
+    <button type="button" className={`cf-copy${done ? ' done' : ''}`} onClick={copy} aria-label={`Copy ${label}`} title={done ? 'Copied' : 'Copy'}>
+      <Icon name={done ? 'check' : 'copy'} size={14} />
+    </button>
+  );
 }
 
 // সাইডবার/টপবার শেল — বাকি client-portal প্রজেক্ট পেজগুলোর (SowShell/SignShell/
@@ -208,7 +241,7 @@ export default function ConfirmPaymentPage() {
       try {
         const own = await fetchOwnClient();
         if (!own) {
-          router.replace('/client/sign-in');
+          router.replace(`/client/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
           return;
         }
         const { data: projectData } = await supabase.from('projects').select('id, name, client_id').eq('id', projectId).maybeSingle();
@@ -226,7 +259,8 @@ export default function ConfirmPaymentPage() {
           .eq('project_id', projectId)
           .order('created_at', { ascending: false });
         const invoiceRows = (invoicesData as Invoice[]) ?? [];
-        const primary = invoiceRows.find((i) => i.status === 'pending' || i.status === 'processing' || i.status === 'paid') ?? null;
+        const wanted = new URLSearchParams(window.location.search).get('invoice');
+        const primary = (wanted ? invoiceRows.find((i) => i.id === wanted && i.status !== 'draft') : null) ?? invoiceRows.find((i) => i.status === 'pending' || i.status === 'processing' || i.status === 'paid') ?? null;
 
         if (!primary) {
           router.replace(`/client/project/${projectId}/payments`);
@@ -363,8 +397,6 @@ export default function ConfirmPaymentPage() {
     );
   }
 
-  const sym = invoice.currency;
-
   // ---- paid state ----
   if (invoice.status === 'paid') {
     return (
@@ -385,7 +417,7 @@ export default function ConfirmPaymentPage() {
               </thead>
               <tbody>
                 <tr>
-                  <td data-label="Amount">{sym} {invoice.amount.toLocaleString('en-US')}</td>
+                  <td data-label="Amount">{formatMoney(invoice.amount, invoice.currency)}</td>
                   <td data-label="Paid">{latestPayment?.confirmed_at ? formatDateLong(latestPayment.confirmed_at) : '—'}</td>
                   <td data-label="Payment Method">{latestPayment?.payment_method ?? invoice.payment_method ?? '—'}</td>
                   <td data-label="Transaction">{latestPayment?.transaction_id ?? '—'}</td>
@@ -451,7 +483,7 @@ export default function ConfirmPaymentPage() {
               </thead>
               <tbody>
                 <tr>
-                  <td data-label="Amount">{sym} {invoice.amount.toLocaleString('en-US')}</td>
+                  <td data-label="Amount">{formatMoney(invoice.amount, invoice.currency)}</td>
                   <td data-label="Payment Request">{invoice.request_number ?? '—'}</td>
                   <td data-label="Transaction Reference">{latestPayment?.transaction_id ?? '—'}</td>
                   <td data-label="Submitted">{latestPayment?.created_at ? formatDateTime(latestPayment.created_at) : '—'}</td>
@@ -482,8 +514,18 @@ export default function ConfirmPaymentPage() {
     <div className="client-portal client-confirm-root">
       <ConfirmShell project={project} client={client} mobileNavOpen={mobileNavOpen} setMobileNavOpen={setMobileNavOpen} onSignOut={handleSignOut}>
       <div className="cf-shell">
-        <h1 className="cf-title">Confirm Your Payment</h1>
-        <p className="cf-sub">Submit your payment details so our team can verify the transaction.</p>
+        <section className="cf-hero">
+          <span className="cf-hero-mark"><Icon name="card" size={26} /></span>
+          <div className="cf-hero-text">
+            <h1 className="cf-title">Confirm Your Payment</h1>
+            <p className="cf-sub">Submit your payment details so our team can verify the transaction.</p>
+          </div>
+          <div className="cf-hero-amount">
+            <span>Amount due</span>
+            <strong className="tabular">{formatMoney(invoice.amount, invoice.currency)}</strong>
+            {invoice.due_date && <em>Due {formatDateLong(invoice.due_date)}</em>}
+          </div>
+        </section>
 
         {needsCorrection && (
           <div className="cf-banner cf-banner-warning">
@@ -510,7 +552,7 @@ export default function ConfirmPaymentPage() {
             <div>
               <span className="cf-summary-label">Amount Due</span>
               <p className="cf-summary-amount tabular">
-                {sym} {invoice.amount.toLocaleString('en-US')}
+                {formatMoney(invoice.amount, invoice.currency)}
               </p>
             </div>
             <div>
@@ -535,7 +577,24 @@ export default function ConfirmPaymentPage() {
         {invoice.client_instructions && (
           <div className="cf-sow-card">
             <span className="cf-sow-label">How to Pay</span>
-            <RichText text={invoice.client_instructions} className="cf-instructions" />
+            {(() => {
+              const rows = payRows(invoice.client_instructions);
+              return rows ? (
+                <table className="cf-pay-table">
+                  <tbody>
+                    {rows.map((r) => (
+                      <tr key={r.label}>
+                        <th scope="row">{r.label}</th>
+                        <td>{r.value}</td>
+                        <td className="cf-pay-copy"><CopyButton value={r.value} label={r.label} /></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <RichText text={invoice.client_instructions} className="cf-instructions" />
+              );
+            })()}
           </div>
         )}
 
@@ -565,7 +624,7 @@ export default function ConfirmPaymentPage() {
 
           <div className="cp-field">
             <label className="cp-label">Amount Paid</label>
-            <input className="cp-input" type="text" value={`${sym} ${invoice.amount.toLocaleString('en-US')}`} disabled />
+            <input className="cp-input" type="text" value={formatMoney(invoice.amount, invoice.currency)} disabled />
             <div className="cp-hint">This request is for a fixed amount and cannot be edited here.</div>
           </div>
 

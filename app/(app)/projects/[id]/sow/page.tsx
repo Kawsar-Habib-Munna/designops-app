@@ -49,6 +49,8 @@ import { decodeCustomPlan, customPlanToSowTerms, type CustomInstallment } from '
 import { formatMoney } from '@/lib/currency';
 import { getProjectCurrency } from '@/lib/projectCurrency';
 import SignatureFonts from '@/app/components/SignatureFonts';
+import ShareLinkButtons from '@/app/components/ShareLinkButtons';
+import { sowLinkPath } from '@/lib/shareLinks';
 import { SIGNATURE_FONTS, signatureStyle } from '@/lib/signatureFonts';
 import { DEFAULT_SLOT, MAX_CUSTOM_SECTIONS, SLOTS, cleanCustomSections, layoutNumbers, newSectionId, parseCustomSections, type CustomSection, type Slot } from '@/lib/sowCustom';
 
@@ -113,7 +115,7 @@ type ProjectBrief = {
   payment_structure: string | null;
   client_id: string | null;
   budget: number | null;
-  clients: { company_name: string; primary_contact: string | null } | { company_name: string; primary_contact: string | null }[] | null;
+  clients: { company_name: string; primary_contact: string | null; contact_phone?: string | null } | { company_name: string; primary_contact: string | null; contact_phone?: string | null }[] | null;
   project_manager: { full_name: string; role: string | null } | { full_name: string; role: string | null }[] | null;
 };
 type Sow = {
@@ -398,7 +400,7 @@ export default function AdminSowPage() {
 
     async function run() {
       const [projectRes, sowsRes, profileRes] = await Promise.all([
-        supabase.from('projects').select('id, name, description, client_id, budget, payment_structure, clients(company_name, primary_contact), project_manager:profiles!project_manager_id(full_name, role)').eq('id', projectId).maybeSingle(),
+        supabase.from('projects').select('id, name, description, client_id, budget, payment_structure, clients(company_name, primary_contact, contact_phone), project_manager:profiles!project_manager_id(full_name, role)').eq('id', projectId).maybeSingle(),
         supabase.from('sows').select('*').eq('project_id', projectId).order('version', { ascending: false }),
         supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url, behance_url, linkedin_url').eq('id', userId as string).single(),
       ]);
@@ -1561,6 +1563,14 @@ export default function AdminSowPage() {
                               <button className="btn btn-ghost btn-block btn-sm" onClick={() => setShowSendConfirm(true)}>
                                 <Icon name="send" size={12} /> Resend to Client
                               </button>
+                            )}
+                            {(selected.status === 'sent' || selected.status === 'viewed' || selected.status === 'declined') && project && (
+                              <ShareLinkButtons
+                                block
+                                path={sowLinkPath(project.id)}
+                                phone={Array.isArray(project.clients) ? project.clients[0]?.contact_phone : project.clients?.contact_phone}
+                                message={(link) => `Hi ${(Array.isArray(project.clients) ? project.clients[0]?.primary_contact : project.clients?.primary_contact) ?? ''}, the Statement of Work${selected.sow_number ? ` ${selected.sow_number}` : ''} for ${project.name} is ready for your review and signature: ${link}`}
+                              />
                             )}
                             {selected.status === 'signed' && (
                               <button className="btn btn-ghost btn-block btn-sm" onClick={() => window.print()}>

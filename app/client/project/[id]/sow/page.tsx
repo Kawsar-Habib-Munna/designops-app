@@ -58,8 +58,10 @@ const ICONS: Record<string, string> = {
   download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17h.01"/>',
 };
+// one clean line style for every icon: thin round strokes, no tinted fills
+const PLAIN_FILL = / fill="currentColor" fill-opacity="0\.\d+"/g;
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: (ICONS[name] ?? '').replace(PLAIN_FILL, '') }} />;
 }
 
 type ProjectBrief = {
@@ -229,7 +231,7 @@ export default function ClientSowPage() {
       try {
         const own = await fetchOwnClient();
         if (!own) {
-          router.replace('/client/sign-in');
+          router.replace(`/client/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
           return;
         }
         const { data: projectData } = await supabase.from('projects').select('id, name, client_id, project_manager:profiles!project_manager_id(full_name, role)').eq('id', projectId).maybeSingle();
@@ -409,19 +411,28 @@ export default function ClientSowPage() {
         <div className="sw-doc-wrap">
           <section className="sx-hero">
             <div className="sx-hero-text">
-              <div className="sx-eyebrow">Statement of Work</div>
+              <div className="sx-eyebrow">
+                <span className="sx-eyebrow-icon"><Icon name="doc" size={14} /></span>
+                Statement of Work
+              </div>
               <div className="sx-title-row">
-                <h1 className="sx-title">{project.name}</h1>
+                <div className="sx-title-main">
+                  <span className="sx-mark">{project.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+                  <div className="sx-title-text">
+                    <h1 className="sx-title">{project.name}</h1>
+                    <p className="sx-sub">{isSigned ? 'This agreement has been signed by both parties.' : 'Please review the document below and sign to begin your project.'}</p>
+                  </div>
+                </div>
                 <span className={`sx-status ${isSigned ? 'ok' : 'wait'}`}>
                   <span className="sx-status-dot" />
                   {isSigned ? 'Signed' : 'Awaiting your signature'}
                 </span>
               </div>
               <div className="sx-meta">
-                <span className="sx-chip">{sow.sow_number ?? `v${sow.version}`}</span>
-                <span className="sx-chip">Version {sow.version}.0</span>
+                <div className="sx-fact"><span>SOW number</span><strong>{sow.sow_number ?? `v${sow.version}`}</strong></div>
+                <div className="sx-fact"><span>Version</span><strong>{sow.version}.0</strong></div>
+                <div className="sx-fact"><span>Status</span><strong>{isSigned ? 'Signed by both parties' : 'Waiting for you'}</strong></div>
               </div>
-              <p className="sx-sub">{isSigned ? 'This agreement has been signed by both parties.' : 'Please review the document below and sign to begin your project.'}</p>
               <div className="sx-hero-actions">
               <button type="button" className="btn btn-ghost" onClick={() => window.print()}>
                 <Icon name="download" size={14} /> {isSigned ? 'Download signed PDF' : 'Download PDF'}
@@ -451,6 +462,7 @@ export default function ClientSowPage() {
             </div>
             <div className="sx-doc-body">
               <SowDocument
+                theme="light"
                 sow={sow}
                 clientContact={client.primary_contact}
                 companyName={client.company_name}

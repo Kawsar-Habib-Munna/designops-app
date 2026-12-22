@@ -464,3 +464,14 @@
 .receipt-document .rd3-items .rd3-txn { word-break: break-all; font-size: 12px; }
 .receipt-document .rd3-items th, .receipt-document .rd3-items td { padding-right: 10px; }
 .receipt-document .rd3-items th.rd3-r, .receipt-document .rd3-items td.rd3-r { padding-right: 0; width: 120px; }
+
+.receipt-document .rd3-instructions { font-size: 12.5px; line-height: 1.7; color: var(--ink-soft); }
+
+/* payment request: smaller table type */
+.receipt-document.rd-request .rd3-kv, .receipt-document.rd-request .rd3-items { font-size: 12px; }
+.receipt-document.rd-request .rd3-kv th, .receipt-document.rd-request .rd3-kv td { font-size: 12px; }
+.receipt-document.rd-request .rd3-items th { font-size: 11px; }
+.receipt-document.rd-request .rd3-items td { font-size: 12px; }
+.receipt-document.rd-request .rd3-totals-inner th, .receipt-document.rd-request .rd3-totals-inner td { font-size: 12px; }
+.receipt-document.rd-request .rd3-totals-inner .rd3-grand th { font-size: 14px; }
+.receipt-document.rd-request .rd3-totals-inner .rd3-grand td { font-size: 16px; }

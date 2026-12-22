@@ -3,14 +3,14 @@
 // Full-screen receipt preview. The receipt is the real ReceiptDocument page (plain HTML tables), not a screenshot: "Download"
 // opens the browser's own print dialog showing only the receipt, and "Save as PDF" there makes the file. The browser draws
 // the text itself, so the PDF matches the preview exactly. Used by the team's and the client's payments pages.
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import ReceiptDocument, { type ReceiptDocData } from './ReceiptDocument';
 import './receipt-preview-modal.css';
 
 const PRINTING = 'rpm-printing';
 
-export default function ReceiptPreviewModal({ title, subtitle, data, onClose }: { title: string; subtitle?: string; data: ReceiptDocData; onClose: () => void }) {
+export default function ReceiptPreviewModal({ title, subtitle, data, doc, onClose }: { title: string; subtitle?: string; data?: ReceiptDocData; doc?: ReactNode; onClose: () => void }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
     const overflow = document.body.style.overflow;
@@ -58,7 +58,7 @@ export default function ReceiptPreviewModal({ title, subtitle, data, onClose }: 
         </header>
         <div className="rpm-body">
           <div className="rpm-sheet">
-            <ReceiptDocument data={data} />
+            {doc ?? (data ? <ReceiptDocument data={data} /> : null)}
           </div>
         </div>
       </div>

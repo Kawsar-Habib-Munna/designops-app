@@ -118,3 +118,45 @@
 .client-sow-root .sx-doc-body .sow-document .sd-card:last-child { margin-bottom: 0; }
 @media (max-width: 860px) { .client-sow-root .sx-doc-body { padding: 12px; } .client-sow-root .sx-doc-card .sx-doc-head { padding: 16px 20px; } }
 @media print { .client-sow-root .sx-doc-card { border: none; box-shadow: none; } .client-sow-root .sx-doc-body { padding: 0; background: none; } }
+
+/* ===== SOW header: label, project mark, name + sentence, three facts ===== */
+.client-sow-root .sx-hero { padding: 24px 28px; border-radius: 16px; background: linear-gradient(120deg, #f1ecfd 0%, #f7f4fe 45%, #ffffff 100%); border-color: #e4dcfa; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); }
+.client-sow-root .sx-eyebrow { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 0; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+.client-sow-root .sx-eyebrow-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+.client-sow-root .sx-title-row { align-items: center; margin-top: 18px; }
+.client-sow-root .sx-title-main { display: flex; align-items: center; gap: 16px; min-width: 0; }
+.client-sow-root .sx-mark { width: 56px; height: 56px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 16px; background: var(--accent); color: #ffffff; font-size: 19px; font-weight: 800; letter-spacing: 0.02em; }
+.client-sow-root .sx-title-text { min-width: 0; }
+.client-sow-root .sx-title { font-size: 24px; font-weight: 800; }
+.client-sow-root .sx-title-text .sx-sub { margin: 6px 0 0; }
+.client-sow-root .sx-status { padding: 6px 14px; border-radius: 999px; background: #ffffff; border: 1px solid var(--border); font-size: 12.5px; }
+.client-sow-root .sx-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+.client-sow-root .sx-fact { display: flex; flex-direction: column; gap: 3px; padding: 12px 16px; background: #ffffff; border: 1px solid #e4dcfa; border-radius: 12px; }
+.client-sow-root .sx-fact span { font-size: 12px; color: var(--ink-faint); }
+.client-sow-root .sx-fact strong { font-size: 14px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.client-sow-root .sx-hero-actions { margin-top: 18px; }
+@media (max-width: 760px) { .client-sow-root .sx-meta { grid-template-columns: 1fr; } .client-sow-root .sx-title-main { align-items: flex-start; } .client-sow-root .sx-mark { width: 46px; height: 46px; font-size: 16px; border-radius: 13px; } }
+
+/* ===== simpler: a plain white card, no tint, no mark, facts as one quiet row ===== */
+.client-sow-root .sx-hero { padding: 24px 28px; background: #ffffff; border-color: var(--border); }
+.client-sow-root .sx-eyebrow-icon { display: none; }
+.client-sow-root .sx-eyebrow { font-size: 12.5px; font-weight: 600; color: var(--accent); }
+.client-sow-root .sx-mark { display: none; }
+.client-sow-root .sx-title-row { margin-top: 8px; }
+.client-sow-root .sx-title { font-size: 24px; }
+.client-sow-root .sx-status { padding: 0; border: none; background: none; }
+.client-sow-root .sx-meta { display: flex; flex-wrap: wrap; gap: 0; margin-top: 20px; padding-top: 18px; border-top: 1px dashed var(--border); }
+.client-sow-root .sx-fact { padding: 0 28px; background: none; border: none; border-radius: 0; border-left: 1px solid var(--border); }
+.client-sow-root .sx-fact:first-child { padding-left: 0; border-left: none; }
+.client-sow-root .sx-fact strong { font-weight: 600; }
+.client-sow-root .sx-hero-actions { margin-top: 20px; }
+@media (max-width: 760px) { .client-sow-root .sx-meta { flex-direction: column; gap: 12px; } .client-sow-root .sx-fact, .client-sow-root .sx-fact:first-child { padding: 0; border-left: none; } }
+
+/* the three facts share the whole width */
+.client-sow-root .sx-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.client-sow-root .sx-fact, .client-sow-root .sx-fact:first-child { padding: 0 24px; }
+.client-sow-root .sx-fact:first-child { padding-left: 0; }
+@media (max-width: 760px) { .client-sow-root .sx-meta { grid-template-columns: 1fr; } .client-sow-root .sx-fact, .client-sow-root .sx-fact:first-child { padding: 0; } }
+
+/* a line under the facts, before the buttons */
+.client-sow-root .sx-meta { padding-bottom: 18px; border-bottom: 1px dashed var(--border); }

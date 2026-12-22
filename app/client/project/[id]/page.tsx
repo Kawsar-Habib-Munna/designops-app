@@ -80,8 +80,10 @@ const ICONS: Record<string, string> = {
   send: '<path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 0 1 4.9.8c0 1.7-2.4 2-2.4 3.7"/><path d="M12 17h.01"/>',
 };
+// one clean line style for every icon: thin round strokes, no tinted fills
+const PLAIN_FILL = / fill="currentColor" fill-opacity="0\.\d+"/g;
 function Icon({ name, size = 14 }: { name: string; size?: number }) {
-  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
+  return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: (ICONS[name] ?? '').replace(PLAIN_FILL, '') }} />;
 }
 
 type ManagerBrief = { full_name: string; avatar_url: string | null; role: string | null } | null;
@@ -145,7 +147,7 @@ function formatBytes(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-type PendingAction = { key: string; label: string; title: string; desc: string; ctaLabel: string; href: string; moreCount?: number };
+type PendingAction = { key: string; label: string; title: string; desc: string; ctaLabel: string; href: string; moreCount?: number; amount?: string; due?: string | null };
 
 function resolvePendingAction(project: ProjectDetail, sow: SowBrief | null, invoices: InvoiceBrief[], approvals: ApprovalBrief[]): PendingAction | null {
   if (sow && sow.status === 'sent') {
@@ -159,6 +161,8 @@ function resolvePendingAction(project: ProjectDetail, sow: SowBrief | null, invo
       label: 'Payment Required',
       title: 'Your initial project payment is ready.',
       desc: `${inv.currency} ${inv.amount.toLocaleString('en-US')}${inv.due_date ? ` due ${formatDate(inv.due_date)}` : ''}`,
+      amount: formatMoney(inv.amount, inv.currency),
+      due: inv.due_date ? new Date(`${inv.due_date.slice(0, 10)}T00:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : null,
       ctaLabel: 'View Payment',
       href: `/client/project/${project.id}/payments`,
       moreCount: pendingInvoices.length > 1 ? pendingInvoices.length - 1 : undefined,
@@ -424,15 +428,23 @@ export default function ClientProjectDashboard() {
               {/* ---- hero: project, status, overall progress ---- */}
               <section className="dx-hero">
                 <div className="dx-hero-text">
-                  <div className="dx-eyebrow">My project</div>
-                  <h1 className="dx-title">{project.name}</h1>
-                  <p className="dx-sub">
-                    {isCompleted
-                      ? "Here's a summary of your completed project."
-                      : currentMilestone
-                        ? `Your project is currently in the ${currentMilestone.title} phase.`
-                        : `Here's the latest on your project, ${client.primary_contact?.split(' ')[0] ?? client.company_name}.`}
-                  </p>
+                  <div className="dx-eyebrow">
+                    <span className="dx-date-icon"><Icon name="folder" size={14} /></span>
+                    My project
+                  </div>
+                  <div className="dx-greet">
+                    <span className="dx-proj-mark">{project.name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase()}</span>
+                    <div className="dx-greet-text">
+                      <h1 className="dx-title">{project.name}</h1>
+                      <p className="dx-sub">
+                        {isCompleted
+                          ? "Here's a summary of your completed project."
+                          : currentMilestone
+                            ? `Your project is currently in the ${currentMilestone.title} phase.`
+                            : `Here's the latest on your project, ${client.primary_contact?.split(' ')[0] ?? client.company_name}.`}
+                      </p>
+                    </div>
+                  </div>
                   <div className="dx-hero-project">
                     <span className={`status-badge ${statusMeta.cls}`}>
                       <span className="dot"></span>
@@ -475,22 +487,22 @@ export default function ClientProjectDashboard() {
               {/* ---- status banner: completed / on hold / action needed / all good ---- */}
               {isCompleted ? (
                 <section className="dx-action ok">
-                  <div className="dx-action-icon">
-                    <Icon name="check" size={20} />
+                  <div className="dx-action-head">
+                    <div className="dx-action-icon"><Icon name="check" size={18} /></div>
+                    <span className="dx-action-label">Project completed</span>
                   </div>
                   <div className="dx-action-body">
-                    <span className="dx-action-label">Project completed</span>
                     <div className="dx-action-title">Everything has been delivered</div>
                     <p className="dx-action-desc">{project.completed_at ? `Completed ${formatDate(project.completed_at)}.` : 'This project has been marked complete.'} Your final files are below.</p>
                   </div>
                 </section>
               ) : project.status === 'on_hold' ? (
                 <section className="dx-action">
-                  <div className="dx-action-icon">
-                    <Icon name="alert" size={20} />
+                  <div className="dx-action-head">
+                    <div className="dx-action-icon"><Icon name="alert" size={18} /></div>
+                    <span className="dx-action-label">Project on hold</span>
                   </div>
                   <div className="dx-action-body">
-                    <span className="dx-action-label">Project on hold</span>
                     <div className="dx-action-title">We&apos;re waiting before work can continue</div>
                     <p className="dx-action-desc">{client.admin_request ? client.admin_request : 'Our team will reach out with more details.'}</p>
                   </div>
@@ -504,14 +516,22 @@ export default function ClientProjectDashboard() {
                 </section>
               ) : pendingAction ? (
                 <section className="dx-action">
-                  <div className="dx-action-icon">
-                    <Icon name={pendingAction.key === 'payment' ? 'card' : pendingAction.key === 'approval' ? 'check' : 'doc'} size={20} />
-                  </div>
-                  <div className="dx-action-body">
+                  <div className="dx-action-head">
+                    <div className="dx-action-icon"><Icon name={pendingAction.key === 'payment' ? 'card' : pendingAction.key === 'approval' ? 'check' : 'doc'} size={18} /></div>
                     <span className="dx-action-label">{pendingAction.label}</span>
-                    <div className="dx-action-title">{pendingAction.title}</div>
-                    <p className="dx-action-desc">{pendingAction.desc}</p>
+                    {pendingAction.due && <div className="dx-action-due"><Icon name="calendarcheck" size={14} /> Due : {pendingAction.due}</div>}
                   </div>
+                  {pendingAction.amount ? (
+                    <div className="dx-action-body dx-action-money">
+                      <div className="dx-action-amount tabular">{pendingAction.amount}</div>
+                      <div className="dx-action-title">{pendingAction.title}</div>
+                    </div>
+                  ) : (
+                    <div className="dx-action-body">
+                      <div className="dx-action-title">{pendingAction.title}</div>
+                      <p className="dx-action-desc">{pendingAction.desc}</p>
+                    </div>
+                  )}
                   <div className="dx-action-cta">
                     {pendingAction.key === 'approval' ? (
                       <button type="button" className="btn btn-accent" onClick={() => setApprovalsModalOpen(true)}>
@@ -687,28 +707,18 @@ export default function ClientProjectDashboard() {
               )}
 
               {/* ---- statement of work ---- */}
-              <section className="dx-card dx-sow">
-                <div className="dx-sow-banner">
-                  <div className="dx-sow-banner-text">
-                    <h2 className="dx-card-title">Statement of Work</h2>
-                  </div>
+              <section className="dx-card dx-sow dx-paycard">
+                <div className="dx-card-head">
+                  <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="ti_doc" size={15} /></span>Statement of Work</h2>
                   <span className={`dx-sow-state ${sowDone ? 'ok' : sow ? 'wait' : 'idle'}`}>
                     <span className="dx-sow-state-dot" />
                     {sowDone ? 'Signed' : sow ? 'Needs signature' : 'In preparation'}
                   </span>
                 </div>
-                <div className="dx-sow-about">
-                  <p className="dx-sow-intro">The agreement that sets out what we will deliver, when, and for how much.</p>
-                  <dl className="dx-sow-facts">
-                    <div>
-                      <dt>Version</dt>
-                      <dd>{sow ? `v${sow.version}.0` : '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{sowDone ? 'Signed on' : 'Sent on'}</dt>
-                      <dd>{sowDone ? (formatDate(sow?.signed_at ?? null) || '—') : (formatDate(sow?.sent_at ?? null) || '—')}</dd>
-                    </div>
-                  </dl>
+                <p className="dx-sow-intro">The agreement that sets out what we will deliver, when, and for how much.</p>
+                <div className="dx-paycard-split dx-sow-facts2">
+                  <div>Version<strong>{sow ? `v${sow.version}.0` : '—'}</strong></div>
+                  <div>{sowDone ? 'Signed on' : 'Sent on'}<strong>{sowDone ? (formatDate(sow?.signed_at ?? null) || '—') : (formatDate(sow?.sent_at ?? null) || '—')}</strong></div>
                 </div>
                 <Link href={`/client/project/${project.id}/sow`} className={`btn btn-sm ${sow && !sowDone ? 'btn-accent' : 'btn-ghost'}`}>
                   {sow && !sowDone ? 'Review & sign' : 'View SOW'}
@@ -716,28 +726,25 @@ export default function ClientProjectDashboard() {
               </section>
 
               {/* ---- payments ---- */}
-              <section className="dx-card dx-doc">
-                <div className="dx-doc-head">
-                  <span className="dx-kpi-icon dx-tone-green"><Icon name="wallet" size={20} /></span>
-                  <div>
-                    <h2 className="dx-card-title">Payments</h2>
-                    <div className="dx-ap-sub">{project.budget ? `Project value ${formatMoney(project.budget, currency)}` : 'Details coming soon'}</div>
-                  </div>
+              <section className="dx-card dx-doc dx-paycard">
+                <div className="dx-card-head">
+                  <h2 className="dx-card-title"><span className="dx-title-ico"><Icon name="ti_wallet" size={15} /></span>Payments</h2>
+                  {project.budget ? <span className="dx-paycard-total">Project value {formatMoney(project.budget, currency)}</span> : null}
                 </div>
                 {project.budget ? (
-                  <div className="dx-pay2">
-                    <div className="dx-pay-ring">
-                      <Ring pct={paymentPct} size={96} stroke={10} color="var(--positive)" />
-                      <div className="dx-ring-center dx-ring-small">
-                        <strong>{paymentPct}%</strong>
-                        <span>paid</span>
-                      </div>
+                  <>
+                    <div className="dx-paycard-main">
+                      <div className="dx-paycard-label">Paid so far</div>
+                      <div className="dx-paycard-amount tabular">{formatMoney(totalPaid, currency)}</div>
                     </div>
-                    <div className="dx-pay-legend">
-                      <div><span className="dx-swatch dx-swatch-green" />Paid<strong>{formatMoney(totalPaid, currency)}</strong></div>
+                    <div className="dx-paycard-bar" role="img" aria-label={`${paymentPct}% paid`}>
+                      <span style={{ width: `${paymentPct}%` }} />
+                    </div>
+                    <div className="dx-paycard-split">
+                      <div><span className="dx-swatch dx-swatch-green" />Paid<strong>{paymentPct}%</strong></div>
                       <div><span className="dx-swatch dx-swatch-grey" />Remaining<strong>{formatMoney(Math.max(0, project.budget - totalPaid), currency)}</strong></div>
                     </div>
-                  </div>
+                  </>
                 ) : (
                   <p className="dx-empty">Payment information will appear here once available.</p>
                 )}

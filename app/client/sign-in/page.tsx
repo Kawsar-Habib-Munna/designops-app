@@ -13,6 +13,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabaseClient';
 import { fetchOwnClient, hasSubmittedRequirements, resolveClientLandingRoute } from '@/lib/clientPortal';
+import { safeClientNext } from '@/lib/shareLinks';
 import '../client-shared.css';
 import './signin.css';
 
@@ -42,6 +43,12 @@ function BrandMark() {
       </span>
     </div>
   );
+}
+
+// where to go after signing in: the page the shared link pointed at (same-site /client/ paths only), else the normal landing route
+function wantedNext(): string | null {
+  if (typeof window === 'undefined') return null;
+  return safeClientNext(new URLSearchParams(window.location.search).get('next') ?? window.sessionStorage.getItem('client_next'));
 }
 
 export default function ClientSignIn() {
@@ -81,7 +88,9 @@ export default function ClientSignIn() {
           const client = await fetchOwnClient();
           if (client) {
             const submitted = await hasSubmittedRequirements(client.id);
-            router.replace(submitted ? '/client/dashboard' : '/client/onboarding');
+            const next = wantedNext();
+            if (next) window.sessionStorage.removeItem('client_next');
+            router.replace(submitted ? (next ?? '/client/dashboard') : '/client/onboarding');
             return;
           }
         }
@@ -104,11 +113,15 @@ export default function ClientSignIn() {
     }
 
     const dest = await resolveClientLandingRoute();
-    router.push(dest);
+    const next = wantedNext();
+    if (next) window.sessionStorage.removeItem('client_next');
+    router.push(next && dest === '/client/dashboard' ? next : dest);
   }
 
   async function handleGoogleSignIn() {
     setGoogleSubmitting(true);
+    const next = wantedNext();
+    if (next) window.sessionStorage.setItem('client_next', next);
     const { error: oauthError } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: typeof window !== 'undefined' ? `${window.location.origin}/client/auth/callback` : undefined },

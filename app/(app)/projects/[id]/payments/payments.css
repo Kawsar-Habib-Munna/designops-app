@@ -961,3 +961,10 @@
 @media (min-width: 1001px) {
   .payments-admin-root .pay-split { grid-template-columns: minmax(0, 47fr) minmax(0, 53fr); }
 }
+
+/* Client submitted table: smaller type */
+.payments-admin-root .pyx tbody tr.pyx-more .pyx-subtable td { font-size: 12px; font-weight: 600; }
+.payments-admin-root .pyx tbody tr.pyx-more .pyx-subtable th { font-size: 11px; }
+.payments-admin-root .pyx-subtable .pyx-sstatus { font-size: 11.5px; white-space: nowrap; }
+
+.payments-admin-root .pay-card-actions .btn { display: inline-flex; align-items: center; gap: 6px; }

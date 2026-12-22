@@ -231,7 +231,7 @@
   .client-dashboard-root .dx-hero { flex-direction: column; align-items: stretch; gap: 0; padding: 24px 22px; border-radius: 18px; }
   /* title, project, then the ring, then the buttons */
   .client-dashboard-root .dx-hero-text { display: contents; }
-  .client-dashboard-root .dx-eyebrow, .client-dashboard-root .dx-title, .client-dashboard-root .dx-sub, .client-dashboard-root .dx-hero-project { order: 1; }
+  .client-dashboard-root .dx-eyebrow, .client-dashboard-root .dx-greet, .client-dashboard-root .dx-title, .client-dashboard-root .dx-hero-project { order: 1; }
   .client-dashboard-root .dx-hero-progress { order: 2; margin: 22px 0 4px; gap: 0; justify-content: space-between; width: 100%; }
   .client-dashboard-root .dx-hero-stats { gap: 12px; margin-left: auto; min-width: 140px; }
   .client-dashboard-root .dx-hero-actions { order: 3; }
@@ -316,7 +316,7 @@
 }
 
 /* lighter page background (light mode only; dark mode keeps its own) */
-@media not (prefers-color-scheme: dark) {
+@media all {
   .client-dashboard-root.client-portal { --bg: #f9f8fb; }
 }
 
@@ -337,3 +337,222 @@
 .client-dashboard-root .dx-action:not(.ok) { background: var(--surface); border-color: var(--border); box-shadow: var(--shadow-lg); }
 .client-dashboard-root .dx-action:not(.ok) .dx-action-icon { background: var(--bg); color: var(--ink-soft); }
 .client-dashboard-root .dx-action:not(.ok) .dx-action-label { color: var(--ink-faint); }
+
+/* welcome card: a light violet tint */
+.client-dashboard-root .dx-hero { background: linear-gradient(120deg, #f1ecfd 0%, #f7f4fe 45%, #ffffff 100%); border-color: #e4dcfa; }
+
+/* content area: white */
+.client-portal.client-dashboard-root.client-dashboard-root { background: #f3f4fd; }
+
+/* progress ring and its stats sit together in their own card */
+.client-dashboard-root .dx-hero-progress { padding: 20px 26px; background: #ffffff; border: 1px solid #e4dcfa; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04); }
+@media (max-width: 760px) { .client-dashboard-root .dx-hero-progress { padding: 16px 18px; } }
+
+/* the date in normal capitals, not all caps */
+.client-dashboard-root .dx-hero .dx-eyebrow { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; }
+.client-dashboard-root .dx-greet { display: flex; align-items: center; gap: 14px; }
+.client-dashboard-root .dx-greet .dx-title { margin: 0; }
+.client-dashboard-root .dx-greet-avatar { width: 52px; height: 52px; font-size: 18px; flex-shrink: 0; }
+
+/* greeting like the admin dashboard: sun / moon + date, big avatar, name on its own line */
+.client-dashboard-root .dx-hero .dx-eyebrow { display: inline-flex; align-items: center; gap: 9px; margin-bottom: 0; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.client-dashboard-root .dx-date-icon { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 1.5px solid var(--accent); background: var(--accent-soft); color: var(--accent); }
+.client-dashboard-root .dx-greet { gap: 16px; margin-top: 18px; }
+.client-dashboard-root .dx-greet-avatar { width: 56px; height: 56px; }
+.client-dashboard-root .dx-greet .dx-title { font-size: 24px; line-height: 1.15; }
+.client-dashboard-root .dx-greet .dx-title span { color: var(--accent); font-weight: 400; font-size: 19px; letter-spacing: 0; }
+.client-dashboard-root .dx-hero .dx-sub { margin-top: 18px; }
+.client-dashboard-root .dx-action-label { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 700; }
+
+/* Recent updates and the action banner share one row */
+.client-dashboard-root .dx-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: stretch; }
+.client-dashboard-root .dx-pair.has-action { grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr); }
+.client-dashboard-root .dx-pair .dx-action { flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.client-dashboard-root .dx-pair .dx-action-body { width: 100%; flex: 1; }
+.client-dashboard-root .dx-pair .dx-action-cta { width: 100%; flex-direction: row; align-items: center; justify-content: space-between; }
+@media (max-width: 1000px) { .client-dashboard-root .dx-pair.has-action { grid-template-columns: minmax(0, 1fr); } }
+
+/* action card: plain white, one small heading, the ask, one button */
+.client-dashboard-root .dx-pair .dx-action { gap: 0; padding: 24px; background: #ffffff; border: 1px solid var(--border); border-radius: 20px; box-shadow: none; }
+.client-dashboard-root .dx-action-head { display: flex; align-items: center; gap: 8px; width: 100%; }
+.client-dashboard-root .dx-pair .dx-action-icon, .client-dashboard-root .dx-pair .dx-action:not(.ok) .dx-action-icon { width: auto; height: auto; border-radius: 0; background: none; color: var(--accent); }
+.client-dashboard-root .dx-pair .dx-action-label, .client-dashboard-root .dx-pair .dx-action:not(.ok) .dx-action-label { padding: 0; background: none; font-size: 13px; font-weight: 700; color: var(--ink-soft); }
+.client-dashboard-root .dx-pair .dx-action-body { margin-top: 16px; }
+.client-dashboard-root .dx-pair .dx-action-title { margin: 0; font-size: 20px; line-height: 1.3; font-weight: 800; color: var(--ink); }
+.client-dashboard-root .dx-pair .dx-action-desc { margin: 8px 0 0; font-size: 14px; font-weight: 400; color: var(--ink-soft); }
+.client-dashboard-root .dx-pair .dx-action-cta { margin-top: 22px; flex-direction: column; align-items: stretch; gap: 8px; }
+.client-dashboard-root .dx-pair .dx-action-cta .btn { width: 100%; justify-content: center; min-height: 44px; }
+.client-dashboard-root .dx-pair .dx-action-more { text-align: center; }
+.client-dashboard-root .dx-pair .dx-action-icon { border: none; box-shadow: none; padding: 0; }
+
+/* Project journey and Coming up share one row */
+.client-dashboard-root .dx-pair.dx-pair-even { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+@media (max-width: 1000px) { .client-dashboard-root .dx-pair.dx-pair-even { grid-template-columns: minmax(0, 1fr); } }
+.client-dashboard-root .dx-pair.dx-pair-even { align-items: stretch; }
+
+/* cards in the same design as the admin dashboard panels: light shadow, a header strip with a divider, small icon tile, quiet link */
+.client-dashboard-root .dx-card, .client-dashboard-root .dx-card:has(.dx-table) { padding: 0 18px 18px; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); overflow: hidden; }
+.client-dashboard-root .dx-card-head { margin: 0 -18px 16px; padding: 16px 18px; border-bottom: 1px solid var(--border-soft); }
+.client-dashboard-root .dx-card-title { gap: 8px; font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; }
+.client-dashboard-root .dx-card-title .dx-title-ico { width: 26px; height: 26px; border-radius: 8px; }
+.client-dashboard-root .dx-card .dx-link { font-size: 12.5px; font-weight: 500; color: var(--ink-soft); }
+.client-dashboard-root .dx-card .dx-link:hover { color: var(--accent); text-decoration: none; }
+.client-dashboard-root .dx-pair .dx-action { border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); }
+@media (max-width: 760px) { .client-dashboard-root .dx-card, .client-dashboard-root .dx-card:has(.dx-table) { padding: 0 14px 14px; } .client-dashboard-root .dx-card-head { margin: 0 -14px 14px; padding: 14px; } }
+.client-dashboard-root .dx-card.dx-sow, .client-dashboard-root .dx-card.dx-doc { padding-top: 18px; }
+
+/* ===== clean redesign of the dashboard sections ===== */
+/* key numbers: flat cards, no colour bar, quiet arrow */
+.client-dashboard-root .dx-kpi { padding: 20px; border-radius: 16px; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.05); gap: 4px; }
+.client-dashboard-root .dx-kpi::before { display: none; }
+.client-dashboard-root .dx-kpi:hover { transform: none; border-color: var(--kpi-tone); }
+.client-dashboard-root .dx-kpi-label { order: 0; margin-top: 2px; }
+.client-dashboard-root .dx-kpi-value { margin-top: 2px; font-size: 24px; }
+.client-dashboard-root .dx-kpi-text { font-size: 18px; }
+.client-dashboard-root .dx-kpi-sub { margin-top: 2px; }
+.client-dashboard-root .dx-kpi-go { background: none; width: 22px; height: 22px; }
+
+/* project journey: a vertical timeline */
+.client-dashboard-root .dx-journey { flex-direction: column; gap: 0; padding: 2px 0 0; }
+.client-dashboard-root .dx-step { flex-direction: row; align-items: flex-start; text-align: left; gap: 14px; padding: 0 0 20px; }
+.client-dashboard-root .dx-step:last-child { padding-bottom: 0; }
+.client-dashboard-root .dx-step::before, .client-dashboard-root .dx-step:first-child::before { display: block; top: 28px; bottom: 0; left: 13px; right: auto; width: 2px; height: auto; background: var(--border); }
+.client-dashboard-root .dx-step:last-child::before { display: none; }
+.client-dashboard-root .dx-step.done::before { background: var(--positive); }
+.client-dashboard-root .dx-step.current::before { background: var(--border); }
+.client-dashboard-root .dx-step-text { padding-top: 3px; }
+.client-dashboard-root .dx-step-label { font-size: 14px; }
+.client-dashboard-root .dx-step-sub { font-size: 12.5px; }
+
+/* coming up: a list with a date tile instead of a table */
+.client-dashboard-root .dx-up { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.client-dashboard-root .dx-up-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--border-soft); border-radius: 14px; background: #ffffff; }
+.client-dashboard-root .dx-up-row.soon { border-color: #e4dcfa; background: #faf8fe; }
+.client-dashboard-root .dx-up-date { width: 48px; height: 52px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border-radius: 12px; background: var(--accent-soft); color: var(--accent); line-height: 1; }
+.client-dashboard-root .dx-up-date b { font-size: 18px; font-weight: 800; }
+.client-dashboard-root .dx-up-date i { font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: 0.05em; }
+.client-dashboard-root .dx-up-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.client-dashboard-root .dx-up-title { font-size: 14px; font-weight: 700; color: var(--ink); overflow-wrap: anywhere; }
+.client-dashboard-root .dx-up-sub { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--ink-faint); }
+.client-dashboard-root .dx-up-row .dx-up-when { flex-shrink: 0; }
+
+/* recent updates: quiet rows */
+.client-dashboard-root .dx-row { padding: 12px 0; }
+.client-dashboard-root .dx-row-title { font-weight: 600; }
+
+
+
+/* greeting and name on one line */
+.client-dashboard-root .dx-greet .dx-title { font-size: 26px; }
+.client-dashboard-root .dx-greet .dx-title span { font-size: inherit; font-weight: 800; letter-spacing: inherit; }
+
+/* the sentence sits right under the greeting, beside the picture */
+.client-dashboard-root .dx-greet-text { min-width: 0; }
+.client-dashboard-root .dx-greet .dx-sub { margin: 6px 0 0; }
+
+/* payment card: the amount first, then what it is for and when it is due */
+.client-dashboard-root .dx-pair .dx-action { padding: 22px 24px 24px; border-radius: 16px; background: #ffffff; }
+.client-dashboard-root .dx-action-money { margin-top: 18px; }
+.client-dashboard-root .dx-action-amount { font-size: 38px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); }
+.client-dashboard-root .dx-pair .dx-action-money .dx-action-title { margin-top: 8px; font-size: 14.5px; font-weight: 500; color: var(--ink-soft); }
+.client-dashboard-root .dx-action-due { display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; padding: 7px 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-size: 13px; font-weight: 600; }
+.client-dashboard-root .dx-pair .dx-action-money ~ .dx-action-cta { margin-top: 24px; }
+
+
+
+/* a thin line under the card heading */
+.client-dashboard-root .dx-pair .dx-action-head { padding-bottom: 14px; border-bottom: 1px solid var(--border-soft); }
+.client-dashboard-root .dx-pair .dx-action-body { margin-top: 16px; }
+
+/* payment card heading in the same style as the other cards: icon tile + title, a line across the full width */
+.client-dashboard-root .dx-pair .dx-action-head { margin: -22px -24px 0; padding: 16px 24px; width: auto; gap: 8px; border-bottom: 1px solid var(--border-soft); }
+.client-dashboard-root .dx-pair .dx-action-head .dx-action-icon, .client-dashboard-root .dx-pair .dx-action:not(.ok) .dx-action-head .dx-action-icon { width: 26px; height: 26px; border: none; border-radius: 8px; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; }
+.client-dashboard-root .dx-pair .dx-action-head .dx-action-label, .client-dashboard-root .dx-pair .dx-action:not(.ok) .dx-action-head .dx-action-label { font-size: 14.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.client-dashboard-root .dx-pair .dx-action-body { margin-top: 20px; }
+
+/* the payment due date sits at the right end of the card heading */
+.client-dashboard-root .dx-pair .dx-action-head .dx-action-due { margin: 0 0 0 auto; padding: 5px 11px; font-size: 12.5px; white-space: nowrap; }
+
+/* the heading row spans the whole card, so its line reaches both edges and the date sits at the right */
+.client-dashboard-root .dx-pair .dx-action { align-items: stretch; }
+.client-dashboard-root .dx-pair .dx-action-head { align-self: stretch; box-sizing: border-box; }
+.client-dashboard-root .dx-pair .dx-action-body { width: auto; }
+
+.client-dashboard-root .dx-pair .dx-action-head .dx-action-due { background: none; padding: 0; }
+
+/* key number cards in the admin dashboard style: round icon + arrow on top, the number, its label, a dashed line, a status line with a dot */
+.client-dashboard-root .dx-kpi, .client-dashboard-root .dx-kpi:has(.dx-kpi-mini) { display: flex; flex-direction: column; gap: 0; padding: 20px 20px 18px; border-radius: 20px; background: var(--surface); box-shadow: 0 1px 2px rgba(16, 16, 20, 0.04); }
+.client-dashboard-root .dx-kpi .dx-kpi-top, .client-dashboard-root .dx-kpi:has(.dx-kpi-mini) .dx-kpi-top { order: 0; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.client-dashboard-root .dx-kpi-mini { display: none; }
+.client-dashboard-root .dx-kpi .dx-kpi-icon, .client-dashboard-root .dx-kpi:has(.dx-kpi-mini) .dx-kpi-icon { width: 44px; height: 44px; margin: 0; border-radius: 50%; }
+.client-dashboard-root .dx-kpi .dx-kpi-go, .client-dashboard-root .dx-kpi:has(.dx-kpi-mini) .dx-kpi-go { width: 36px; height: 36px; background: #efeff2; color: var(--ink-soft); }
+.client-dashboard-root .dx-kpi .dx-kpi-value { order: 1; margin: 0; font-size: 34px; line-height: 1.1; font-weight: 800; letter-spacing: -0.03em; color: var(--ink); }
+.client-dashboard-root .dx-kpi .dx-kpi-value.dx-kpi-text { font-size: 22px; line-height: 1.25; }
+.client-dashboard-root .dx-kpi .dx-kpi-label { order: 2; margin: 6px 0 0; font-size: 15px; font-weight: 500; color: var(--ink-soft); }
+.client-dashboard-root .dx-kpi .dx-kpi-sub { order: 3; display: flex; align-items: center; gap: 9px; margin-top: 18px; padding-top: 14px; border-top: 1px dashed var(--border); font-size: 13px; color: var(--ink-soft); }
+.client-dashboard-root .dx-kpi .dx-kpi-sub::before { content: ""; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--ink-faint); }
+.client-dashboard-root .dx-kpi .dx-kpi-sub.dx-warn::before { background: var(--danger); }
+
+/* key number cards: smaller type */
+.client-dashboard-root .dx-kpi .dx-kpi-value { font-size: 26px; }
+.client-dashboard-root .dx-kpi .dx-kpi-value.dx-kpi-text { font-size: 17px; }
+.client-dashboard-root .dx-kpi .dx-kpi-label { margin-top: 4px; font-size: 13px; }
+.client-dashboard-root .dx-kpi .dx-kpi-sub { font-size: 12px; }
+
+/* date, money and message values: smaller */
+.client-dashboard-root .dx-kpi .dx-kpi-value { font-size: 20px; }
+.client-dashboard-root .dx-kpi .dx-kpi-value.dx-kpi-text { font-size: 16px; }
+
+.client-dashboard-root .dx-kpi .dx-kpi-value { font-size: 17px; letter-spacing: -0.01em; }
+.client-dashboard-root .dx-kpi .dx-kpi-value.dx-kpi-text { font-size: 15px; }
+.client-dashboard-root .dx-kpi .dx-kpi-label { font-size: 12.5px; }
+
+/* more space between the key number cards */
+@media (min-width: 861px) { .client-dashboard-root .dx-kpis { gap: 28px; } }
+
+.client-dashboard-root .dx-action-amount { font-weight: 600; }
+
+.client-dashboard-root .dx-action-amount { font-size: 28px; }
+
+/* coming up: a flat agenda, rows split by dashed lines */
+.client-dashboard-root .dx-up { gap: 0; }
+.client-dashboard-root .dx-up-row, .client-dashboard-root .dx-up-row.soon { padding: 14px 0; border: none; border-bottom: 1px dashed var(--border); border-radius: 0; background: none; gap: 16px; }
+.client-dashboard-root .dx-up-row:first-child { padding-top: 2px; }
+.client-dashboard-root .dx-up-row:last-child { border-bottom: none; padding-bottom: 0; }
+.client-dashboard-root .dx-up-date { width: 46px; height: 50px; border-radius: 50%/ 40%; border-radius: 14px; background: var(--accent-soft); }
+.client-dashboard-root .dx-up-date b { font-size: 17px; }
+.client-dashboard-root .dx-up-title { font-size: 14px; font-weight: 600; }
+.client-dashboard-root .dx-up-sub { gap: 6px; font-size: 12.5px; }
+.client-dashboard-root .dx-up-row .dx-up-when { padding: 0; background: none; font-size: 12.5px; font-weight: 600; color: var(--ink-soft); }
+.client-dashboard-root .dx-up-row .dx-up-when::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--ink-faint); vertical-align: middle; }
+.client-dashboard-root .dx-up-row.soon .dx-up-when { color: var(--accent); }
+.client-dashboard-root .dx-up-row.soon .dx-up-when::before { background: var(--accent); }
+
+/* payments card: header strip, the paid amount, a bar, a quiet split, the next payment */
+.client-dashboard-root .dx-paycard { padding-top: 0; gap: 0; }
+.client-dashboard-root .dx-paycard .dx-card-head { margin-bottom: 18px; }
+.client-dashboard-root .dx-paycard-total { font-size: 12.5px; color: var(--ink-soft); }
+.client-dashboard-root .dx-paycard-label { font-size: 12.5px; color: var(--ink-faint); }
+.client-dashboard-root .dx-paycard-amount { margin-top: 4px; font-size: 28px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; color: var(--ink); }
+.client-dashboard-root .dx-paycard-bar { height: 8px; margin: 18px 0 14px; border-radius: 999px; background: var(--border-soft); overflow: hidden; }
+.client-dashboard-root .dx-paycard-bar span { display: block; height: 100%; border-radius: 999px; background: var(--positive); }
+.client-dashboard-root .dx-paycard-split { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.client-dashboard-root .dx-paycard-split > div { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-soft); }
+.client-dashboard-root .dx-paycard-split strong { margin-left: auto; font-size: 13px; font-weight: 600; color: var(--ink); }
+.client-dashboard-root .dx-paycard-next { display: flex; flex-direction: column; gap: 4px; margin-top: 18px; padding-top: 16px; border-top: 1px dashed var(--border); }
+.client-dashboard-root .dx-paycard-next-label { font-size: 12.5px; color: var(--ink-faint); }
+.client-dashboard-root .dx-paycard-next-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.client-dashboard-root .dx-paycard-next-row strong { font-size: 17px; font-weight: 600; color: var(--ink); }
+.client-dashboard-root .dx-paycard-next-row span { font-size: 12.5px; color: var(--ink-soft); }
+.client-dashboard-root .dx-paycard > .btn { margin-top: 20px; width: 100%; justify-content: center; }
+
+/* dotted connector between the label and its value */
+.client-dashboard-root .dx-paycard-split strong { flex: 1; display: flex; align-items: center; justify-content: flex-end; margin-left: 0; }
+.client-dashboard-root .dx-paycard-split strong::before { content: ""; flex: 1; align-self: flex-end; height: 0; margin: 0 8px 5px; border-bottom: 2px dotted var(--ink-faint); opacity: 0.55; }
+
+/* statement of work: same layout as the payments card */
+.client-dashboard-root .dx-sow.dx-paycard { gap: 0; padding: 0 18px 18px; }
+.client-dashboard-root .dx-sow.dx-paycard .dx-sow-intro { margin: 0 0 16px; }
+.client-dashboard-root .dx-sow-facts2 { grid-template-columns: 1fr; gap: 12px; margin-bottom: 20px; padding-bottom: 18px; border-bottom: 1px dashed var(--border); }
+.client-dashboard-root .dx-sow.dx-paycard .dx-sow-timeline { margin: 0; }
+.client-dashboard-root .dx-sow.dx-paycard > .btn { margin-top: 20px; width: 100%; justify-content: center; }
