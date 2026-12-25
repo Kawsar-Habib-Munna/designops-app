@@ -6,7 +6,7 @@
 //
 // Look: monday.com. Top navigation, a "Main table | Kanban" board with a Search / Filter / Sort toolbar, solid-colour
 // status and priority labels, white Kanban cards with small chips, and a detail panel that slides in from the right.
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import './workspace.css';
@@ -20,7 +20,7 @@ import {
 type View = { kind: 'home' } | { kind: 'tasks' } | { kind: 'projects' } | { kind: 'project'; id: string };
 type GroupKey = 'overdue' | 'today' | 'week' | 'later' | 'none' | 'done';
 type HomeTab = 'upcoming' | 'overdue' | 'done';
-type Mode = 'table' | 'kanban';
+type Mode = 'table' | 'kanban' | 'gantt';
 type StatusFilter = 'all' | 'overdue' | WsStatus;
 type SortKey = 'due' | 'priority' | 'name';
 
@@ -125,6 +125,7 @@ const I = {
   table: '<rect width="18" height="16" x="3" y="4" rx="2"/><path d="M3 10h18M3 15h18M9 4v16"/>',
   flag: '<path d="M5 21V4"/><path d="M5 4h12l-2.5 4L17 12H5"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  gantt: '<rect width="9" height="4" x="3" y="4" rx="1.5"/><rect width="13" height="4" x="8" y="10" rx="1.5"/><rect width="9" height="4" x="5" y="16" rx="1.5"/>',
   kanban: '<rect width="5" height="18" x="3" y="3" rx="1.5"/><rect width="5" height="12" x="10" y="3" rx="1.5"/><rect width="4" height="8" x="17" y="3" rx="1.5"/>',
 };
 
@@ -353,9 +354,11 @@ export default function WorkspacePage() {
     const counts = LANES.map((l) => ({ ...l, n: shown.filter((t) => t.status === l.key).length })).filter((l) => l.n > 0);
     return (
       <>
+        <div className="ws-bhead">
         <div className="ws-btabs" role="tablist" aria-label="Board view">
           <button type="button" role="tab" aria-selected={mode === 'table'} className={mode === 'table' ? 'on' : ''} onClick={() => setMode('table')}><Icon d={I.table} size={16} />Main table</button>
           <button type="button" role="tab" aria-selected={mode === 'kanban'} className={mode === 'kanban' ? 'on' : ''} onClick={() => setMode('kanban')}><Icon d={I.kanban} size={16} />Kanban</button>
+          <button type="button" role="tab" aria-selected={mode === 'gantt'} className={mode === 'gantt' ? 'on' : ''} onClick={() => setMode('gantt')}><Icon d={I.gantt} size={16} />Gantt</button>
         </div>
         <div className="ws-toolbar">
           <label className="ws-tsearch"><Icon d={I.search} size={17} /><input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search" aria-label="Search tasks" /></label>
@@ -371,9 +374,12 @@ export default function WorkspacePage() {
             {counts.length === 0 ? <i className="empty" /> : counts.map((c) => <i key={c.key} style={{ flex: c.n, background: c.color }} title={`${STATUS_LABEL[c.key]}: ${c.n}`} />)}
           </div>
         </div>
+        </div>
         {shown.length === 0 ? (
           <div className="ws-card ws-empty"><p>{list.length === 0 ? 'No tasks here yet.' : 'No tasks match your search or filter.'}</p></div>
-        ) : mode === 'table' ? table(shown, showProject) : kanban(shown, showProject)}
+        ) : mode === 'table' ? table(shown, showProject) : mode === 'kanban' ? kanban(shown, showProject) : (
+          <Gantt list={shown} today={today} selectedId={selectedId} onOpen={setSelectedId} onToggle={(t) => void toggleDone(t)} />
+        )}
       </>
     );
   };
@@ -797,6 +803,113 @@ function TaskRow({ task, today, showProject, active, allowed, onStatus, onOpen, 
       <div className="ws-cell ws-col-asg" role="cell"><span className="ws-date">{dayLabel(task.assignedDate, today)}</span></div>
       <div className="ws-cell ws-cell-due" role="cell"><span className={`ws-due ${due.tone}`}>{due.text}</span></div>
       <div className="ws-cell ws-col-steps" role="cell">{task.checks.length > 0 ? <span className="ws-steps-mini"><i style={{ width: `${checksProgress(task.checks)}%` }} /><b>{ticked}/{task.checks.length}</b></span> : <span className="ws-faint">—</span>}</div>
+    </div>
+  );
+}
+
+// The Gantt board: one bar per task, from the day it was assigned to its due date, on a day-by-day timeline.
+const GANTT_DAY = 38;
+const GANTT_ROW = 46;
+function Gantt({ list, today, selectedId, onOpen, onToggle }: { list: WsTask[]; today: string; selectedId: string | null; onOpen: (id: string) => void; onToggle: (t: WsTask) => void }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  const toN = (iso: string) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return Math.round(Date.UTC(y, m - 1, d) / 86400000);
+  };
+  const todayN = toN(today);
+  const rows = list
+    .map((t) => {
+      const startIso = t.assignedDate ?? t.dueDate ?? today;
+      const endIso = t.dueDate ?? startIso;
+      let s = toN(startIso);
+      let e = toN(endIso);
+      if (e < s) [s, e] = [e, s];
+      return { t, s, e, undated: !t.assignedDate && !t.dueDate };
+    })
+    .sort((a, b) => a.s - b.s || a.e - b.e || a.t.title.localeCompare(b.t.title));
+  let minN = Math.min(todayN - 3, ...rows.map((r) => r.s));
+  let maxN = Math.max(todayN + 21, ...rows.map((r) => r.e)) + 2;
+  if (maxN - minN > 200) {
+    minN = Math.max(minN, todayN - 60);
+    maxN = Math.min(maxN, todayN + 140);
+  }
+  const days = maxN - minN + 1;
+  const cells = Array.from({ length: days }, (_, i) => {
+    const n = minN + i;
+    const dt = new Date(n * 86400000);
+    return { n, day: dt.getUTCDate(), dow: dt.getUTCDay(), month: dt.getUTCMonth(), year: dt.getUTCFullYear() };
+  });
+  const months: { label: string; count: number }[] = [];
+  for (const c of cells) {
+    const label = new Date(Date.UTC(c.year, c.month, 1)).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+    const last = months[months.length - 1];
+    if (last && last.label === label) last.count += 1;
+    else months.push({ label, count: 1 });
+  }
+
+  useEffect(() => {
+    const el = scroller.current;
+    if (el) el.scrollLeft = Math.max(0, (todayN - minN - 3) * GANTT_DAY);
+  }, [todayN, minN]);
+
+  const clamp = (n: number) => Math.min(Math.max(n, minN), maxN);
+  const bodyH = rows.length * GANTT_ROW;
+
+  return (
+    <div className="ws-gantt">
+      <div className="ws-g-names">
+        <div className="ws-g-nh">
+          <span>Task</span>
+          <button type="button" className="ws-g-today" onClick={() => { if (scroller.current) scroller.current.scrollTo({ left: Math.max(0, (todayN - minN - 3) * GANTT_DAY), behavior: 'smooth' }); }}>Today</button>
+        </div>
+        {rows.map(({ t }) => (
+          <div className={`ws-g-nrow${selectedId === t.id ? ' active' : ''}`} key={t.id}>
+            <button type="button" className={`ws-check${t.status === 'done' ? ' on' : ''}`} onClick={() => onToggle(t)} aria-pressed={t.status === 'done'} aria-label={t.status === 'done' ? `Mark "${t.title}" as not done` : `Mark "${t.title}" as done`}>{t.status === 'done' && <Icon d={I.check} size={12} />}</button>
+            <button type="button" className={`ws-g-title${t.status === 'done' ? ' done' : ''}`} onClick={() => onOpen(t.id)} title={t.title}>{t.title}</button>
+          </div>
+        ))}
+      </div>
+      <div className="ws-g-scroll" ref={scroller}>
+        <div className="ws-g-canvas" style={{ width: days * GANTT_DAY }}>
+          <div className="ws-g-head">
+            <div className="ws-g-months">{months.map((m) => <span key={m.label} style={{ width: m.count * GANTT_DAY }}>{m.label}</span>)}</div>
+            <div className="ws-g-days">
+              {cells.map((c) => (
+                <span key={c.n} className={`${c.dow === 0 || c.dow === 6 ? 'we' : ''}${c.n === todayN ? ' today' : ''}`} style={{ width: GANTT_DAY }}>
+                  <small>{'SMTWTFS'[c.dow]}</small>
+                  <b>{c.day}</b>
+                </span>
+              ))}
+            </div>
+          </div>
+          <div className="ws-g-body" style={{ height: bodyH }}>
+            {cells.map((c, i) => (c.dow === 0 || c.dow === 6 ? <i className="ws-g-we" key={c.n} style={{ left: i * GANTT_DAY, width: GANTT_DAY }} /> : null))}
+            <i className="ws-g-todayline" style={{ left: (todayN - minN) * GANTT_DAY + GANTT_DAY / 2 }} />
+            {rows.map(({ t, s, e, undated }, i) => {
+              const s2 = clamp(s);
+              const e2 = clamp(e);
+              const left = (s2 - minN) * GANTT_DAY + 3;
+              const width = (e2 - s2 + 1) * GANTT_DAY - 6;
+              const late = t.status !== 'done' && !!t.dueDate && t.dueDate < today;
+              const pct = checksProgress(t.checks) ?? 0;
+              return (
+                <div className="ws-g-row" key={t.id} style={{ top: i * GANTT_ROW, height: GANTT_ROW }}>
+                  <button
+                    type="button"
+                    className={`ws-g-bar${width < 120 ? ' short' : ''}${undated ? ' undated' : ''}${late ? ' late' : ''}${selectedId === t.id ? ' active' : ''}`}
+                    style={{ left, width, background: undated ? 'transparent' : laneColor(t.status) }}
+                    onClick={() => onOpen(t.id)}
+                    title={`${t.title}${undated ? ' (no dates set)' : ''}`}
+                  >
+                    {pct > 0 && !undated && <i className="ws-g-fill" style={{ width: `${pct}%` }} />}
+                    <span className="ws-g-lbl">{t.title}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

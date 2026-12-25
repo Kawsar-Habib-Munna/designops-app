@@ -10,7 +10,7 @@
   line-height: 1.5;
 }
 .wsi-root *, .wsi-root *::before, .wsi-root *::after { box-sizing: border-box; }
-.wsi-root h1, .wsi-root h2, .wsi-root p, .wsi-root ul { margin: 0; padding: 0; }
+.wsi-root :where(h1, h2, p, ul) { margin: 0; padding: 0; }
 .wsi-root ul { list-style: none; }
 
 /* ----- brand panel ----- */
@@ -34,30 +34,34 @@
 .wsi-chip.done { border-left: 4px solid #33d391; }
 .wsi-chip.date svg { color: #676879; }
 
-/* ----- form ----- */
-.wsi-main { display: grid; place-items: center; padding: 40px 24px; }
-.wsi-box { width: 100%; max-width: 400px; }
-.wsi-logo { display: block; width: 52px; height: 52px; padding: 10px 13px; box-sizing: border-box; border-radius: 14px; background: linear-gradient(145deg, #5b2fd0 0%, #2e1470 100%); margin-bottom: 26px; }
-.wsi-box h1 { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; }
-.wsi-sub { color: #676879; margin-top: 6px; margin-bottom: 28px; }
-.wsi-field { display: grid; gap: 7px; margin-bottom: 18px; }
+/* ----- form: a white card on a soft background ----- */
+.wsi-main { display: grid; place-items: center; padding: 40px 24px; background: #f6f7fb; }
+.wsi-box { width: 100%; max-width: 440px; background: #fff; border: 1px solid #e6e9ef; border-radius: 16px; padding: 40px 38px 32px; box-shadow: 0 12px 40px rgba(50, 51, 56, 0.08); }
+.wsi-logo { display: block; width: 56px; height: 56px; padding: 11px 14px; box-sizing: border-box; border-radius: 15px; background: linear-gradient(145deg, #5b2fd0 0%, #2e1470 100%); margin: 0 auto 22px; box-shadow: 0 8px 20px rgba(91, 47, 208, 0.3); }
+.wsi-box h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.2; text-align: center; }
+.wsi-sub { color: #676879; margin-top: 8px; margin-bottom: 30px; text-align: center; }
+.wsi-field { display: grid; gap: 8px; margin-bottom: 20px; }
 .wsi-field > span { font-weight: 500; font-size: 13.5px; }
-.wsi-input { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 12px 0 14px; border: 1px solid #d0d4e4; border-radius: 8px; background: #fff; color: #9699a6; transition: border-color 0.12s, box-shadow 0.12s; }
+.wsi-input { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 12px 0 14px; border: 1px solid #d0d4e4; border-radius: 10px; background: #fff; color: #9699a6; transition: border-color 0.12s, box-shadow 0.12s; }
 .wsi-input:focus-within { border-color: #0073ea; box-shadow: 0 0 0 3px rgba(0, 115, 234, 0.15); color: #0073ea; }
 .wsi-input input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; font: inherit; color: #323338; height: 100%; }
 .wsi-input input::placeholder { color: #9699a6; }
-.wsi-eye { border: 0; background: none; padding: 6px; border-radius: 6px; color: #676879; cursor: pointer; display: grid; place-items: center; }
+.wsi-eye { border: 0; background: none; padding: 7px; border-radius: 6px; color: #676879; cursor: pointer; display: grid; place-items: center; }
 .wsi-eye:hover { background: #f1f2f6; color: #323338; }
-.wsi-error { background: #fdecee; border: 1px solid #f6c9d0; color: #9b1c31; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; font-size: 13.5px; }
-.wsi-submit { width: 100%; height: 48px; border: 0; border-radius: 8px; background: #0073ea; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; transition: background 0.12s; }
+.wsi-error { background: #fdecee; border: 1px solid #f6c9d0; color: #9b1c31; border-radius: 10px; padding: 11px 14px; margin-bottom: 18px; font-size: 13.5px; }
+.wsi-submit { display: block; width: 100%; height: 50px; margin-top: 8px; border: 0; border-radius: 10px; background: #0073ea; color: #fff; font: inherit; font-weight: 600; font-size: 15px; cursor: pointer; transition: background 0.12s, opacity 0.12s; }
 .wsi-submit:hover:not(:disabled) { background: #0060c2; }
-.wsi-submit:disabled { background: #b9d8f8; cursor: not-allowed; }
-.wsi-help { margin-top: 22px; color: #676879; font-size: 13.5px; text-align: center; }
+.wsi-submit:disabled { opacity: 0.45; cursor: not-allowed; }
+.wsi-help { margin-top: 26px; padding-top: 20px; border-top: 1px solid #eceef5; color: #676879; font-size: 13.5px; text-align: center; }
 
-/* ----- phones and small tablets: the brand panel steps aside ----- */
-@media (max-width: 900px) {
+/* ----- smaller screens: the brand panel steps aside and the card sits on a soft glow ----- */
+@media (max-width: 1000px) {
   .wsi-root { grid-template-columns: minmax(0, 1fr); }
   .wsi-brand { display: none; }
-  .wsi-main { align-items: start; padding: 48px 20px; }
-  .wsi-box h1 { font-size: 26px; }
+  .wsi-main { background: linear-gradient(165deg, #ece5fd 0%, #f6f7fb 42%, #fff 100%); padding: 48px 20px; }
+}
+@media (max-width: 480px) {
+  .wsi-main { align-items: start; padding: 28px 14px; }
+  .wsi-box { padding: 30px 20px 24px; border-radius: 14px; }
+  .wsi-box h1 { font-size: 25px; }
 }
