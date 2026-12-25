@@ -241,8 +241,8 @@ export default function WorkspacePage() {
   if (!user) return null;
 
   const person = data?.person;
-  // hired people only have Not started and Done; team members can use every status
-  const allowed: WsStatus[] = person?.kind === 'hired' ? ['todo', 'done'] : LANES.map((l) => l.key);
+  // everyone can use every status
+  const allowed: WsStatus[] = LANES.map((l) => l.key);
   const name = person?.name || metaName || 'there';
   const open = tasks.filter((t) => t.status !== 'done');
   const done = tasks.filter((t) => t.status === 'done');
@@ -422,7 +422,7 @@ export default function WorkspacePage() {
           <label className="ws-gsearch"><Icon d={I.search} size={17} /><input type="search" value={query} onChange={(e) => globalSearch(e.target.value)} placeholder="Search for anything…" aria-label="Search tasks" /></label>
           <div className="ws-me">
             <span className="ws-avatar" style={person?.color ? { background: person.color } : undefined} aria-hidden="true">{initials(name)}</span>
-            <span className="ws-me-name"><b>{name}</b><small>{person?.kind === 'hired' ? 'Hired' : 'Team'}</small></span>
+            <span className="ws-me-name"><b>{name}</b><small>{person?.role || 'Designer'}</small></span>
             <button type="button" className="ws-icon-btn" onClick={() => void supabase.auth.signOut()} title="Sign out" aria-label="Sign out"><Icon d={I.out} size={17} /></button>
           </div>
         </div>

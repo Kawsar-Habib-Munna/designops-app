@@ -41,6 +41,8 @@
 .ht-mini.danger { color: var(--danger); }
 .ht-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 5px; font-size: 12px; color: var(--ink-faint); }
 .ht-meta b { color: var(--ink-soft); }
+.ht-st { font-weight: 700; color: #b87400; }
+.ht-st.review { color: #7c3aed; }
 .ht-prio.high { color: #a97a00; font-weight: 700; }
 .ht-prio.urgent, .ht-late { color: var(--danger); font-weight: 700; }
 .ht-desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.55; color: var(--ink-soft); overflow-wrap: anywhere; }

@@ -19,7 +19,7 @@ export type WsTask = {
   projectName: string | null;
   checks: WsCheck[];
 };
-export type WsPerson = { id: string; name: string; color: string | null; avatarUrl: string | null; kind: 'team' | 'hired' };
+export type WsPerson = { id: string; name: string; color: string | null; avatarUrl: string | null; kind: 'team' | 'hired'; role: string };
 export type WsData = { person: WsPerson | null; tasks: WsTask[]; problem: null | 'setup' | 'no-access' | 'error'; message?: string };
 
 export const STATUS_LABEL: Record<WsStatus, string> = { todo: 'Not started', in_progress: 'Working on it', review: 'In review', done: 'Done' };
@@ -31,7 +31,7 @@ type TeamTaskRow = {
   projects: { name: string } | { name: string }[] | null;
 };
 type HiredTaskRow = {
-  id: string; title: string; description: string | null; priority: WsPriority; status: 'todo' | 'done'; due_date: string | null;
+  id: string; title: string; description: string | null; priority: WsPriority; status: WsStatus; due_date: string | null;
   checklist: { label: string; done: boolean }[] | null; project_id: string | null; project_name: string | null; created_at: string;
 };
 
@@ -42,11 +42,11 @@ function localDay(ts: string): string | null {
 }
 
 export async function fetchWorkspace(userId: string, metaName: string): Promise<WsData> {
-  const { data: profile } = await supabase.from('profiles').select('id, full_name, avatar_color, avatar_url').eq('id', userId).maybeSingle();
+  const { data: profile } = await supabase.from('profiles').select('id, full_name, avatar_color, avatar_url, role').eq('id', userId).maybeSingle();
 
   if (profile) {
-    const p = profile as { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null };
-    const person: WsPerson = { id: p.id, name: p.full_name, color: p.avatar_color, avatarUrl: p.avatar_url, kind: 'team' };
+    const p = profile as { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null; role: string | null };
+    const person: WsPerson = { id: p.id, name: p.full_name, color: p.avatar_color, avatarUrl: p.avatar_url, kind: 'team', role: p.role || 'Designer' };
     const { data, error } = await supabase
       .from('tasks')
       .select('id, title, description, status, priority, due_date, assigned_date, project_id, projects(name)')
@@ -80,7 +80,7 @@ export async function fetchWorkspace(userId: string, metaName: string): Promise<
     return { person: null, tasks: [], problem: missing ? 'setup' : 'error', message: error.message };
   }
   const rows = (data as HiredTaskRow[]) ?? [];
-  const person: WsPerson = { id: userId, name: metaName || 'Welcome', color: null, avatarUrl: null, kind: 'hired' };
+  const person: WsPerson = { id: userId, name: metaName || 'Welcome', color: null, avatarUrl: null, kind: 'hired', role: 'Designer' };
   const tasks: WsTask[] = rows.map((r) => ({
     id: r.id, kind: 'hired', title: r.title, description: r.description, status: r.status, priority: r.priority,
     dueDate: r.due_date, assignedDate: localDay(r.created_at), projectId: r.project_id, projectName: r.project_name,
@@ -124,11 +124,12 @@ export async function setCheckDone(task: WsTask, check: WsCheck, done: boolean):
   return null;
 }
 
-// Move a task to any status (a Kanban lane). Hired tasks only know "todo" and "done" (their table has no other status).
+// Move a task to any status (a Kanban lane). Hired tasks use their own database function (sql/workspace.sql, part 6).
 export async function setTaskStatus(task: WsTask, status: WsStatus): Promise<string | null> {
   if (task.kind === 'hired') {
-    if (status !== 'todo' && status !== 'done') return 'That status is not available for you.';
-    return setTaskDone(task, status === 'done');
+    if (status === 'done') return setTaskDone(task, true);
+    const { error } = await supabase.rpc('workspace_hired_set_status', { p_task: task.id, p_status: status });
+    return error?.message ?? null;
   }
   if (status === 'done') return setTaskDone(task, true);
   const patch: Record<string, unknown> = { status };

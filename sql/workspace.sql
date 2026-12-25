@@ -69,3 +69,33 @@ revoke all on function public.workspace_hired_set_check(uuid, int, boolean) from
 grant execute on function public.workspace_hired_tasks() to authenticated;
 grant execute on function public.workspace_hired_set_done(uuid, boolean) to authenticated;
 grant execute on function public.workspace_hired_set_check(uuid, int, boolean) to authenticated;
+
+-- 6. hired tasks can also be "in_progress" and "review" (before: only "todo" and "done")
+do $$
+declare c record;
+begin
+  for c in select conname from pg_constraint where conrelid = 'public.hired_tasks'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%status%' loop
+    execute format('alter table public.hired_tasks drop constraint %I', c.conname);
+  end loop;
+end $$;
+alter table hired_tasks add constraint hired_tasks_status_check check (status in ('todo', 'in_progress', 'review', 'done'));
+
+-- a hired person moves one of their own tasks to any status (done also ticks every step)
+create or replace function public.workspace_hired_set_status(p_task uuid, p_status text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_status not in ('todo', 'in_progress', 'review', 'done') then
+    raise exception 'Unknown status %', p_status;
+  end if;
+  update hired_tasks t
+     set status = p_status,
+         completed_at = case when p_status = 'done' then coalesce(t.completed_at, now()) else null end,
+         checklist = case when p_status = 'done'
+           then coalesce((select jsonb_agg(jsonb_set(e, '{done}', 'true'::jsonb)) from jsonb_array_elements(t.checklist) e), '[]'::jsonb)
+           else t.checklist end
+   where t.id = p_task
+     and exists (select 1 from hired_people hp where hp.id = t.person_id and hp.user_id = auth.uid());
+end;
+$$;
+revoke all on function public.workspace_hired_set_status(uuid, text) from public;
+grant execute on function public.workspace_hired_set_status(uuid, text) to authenticated;

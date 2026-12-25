@@ -12,7 +12,7 @@ export type HiredTask = {
   title: string;
   description: string | null;
   priority: HiredPriority;
-  status: 'todo' | 'done';
+  status: 'todo' | 'in_progress' | 'review' | 'done';
   due_date: string | null;
   estimated_hours: number | null;
   checklist: HiredCheck[];

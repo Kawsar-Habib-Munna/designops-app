@@ -359,6 +359,7 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
                             </div>
                             <div className="ht-meta">
                               {projectName(t.project_id) && <b>{projectName(t.project_id)}</b>}
+                              {(t.status === 'in_progress' || t.status === 'review') && <span className={`ht-st ${t.status}`}>{t.status === 'review' ? 'In review' : 'Working on it'}</span>}
                               <span className={`ht-prio ${t.priority}`}>{PRIORITY_LABEL[t.priority]}</span>
                               {t.due_date && <span className={late ? 'ht-late' : ''}>{late ? 'Overdue · ' : 'Due '}{shortDate(t.due_date)}</span>}
                               {t.estimated_hours ? <span>{t.estimated_hours}h</span> : null}
