@@ -52,6 +52,23 @@ const ICONS = {
   check: '<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>',
   spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
 };
+// a progress ring: the arc is the percentage, the number sits inside; green when finished, red when late
+function Ring({ pct, size = 44, late = false, stroke = 4 }: { pct: number; size?: number; late?: boolean; stroke?: number }) {
+  const r = (size - stroke) / 2;
+  const circ = 2 * Math.PI * r;
+  const v = Math.max(0, Math.min(100, pct));
+  const tone = v >= 100 ? 'full' : late ? 'late' : '';
+  return (
+    <span className={`fl-ring ${tone}`} style={{ width: size, height: size }} role="img" aria-label={`${v}% done`}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} aria-hidden="true">
+        <circle cx={size / 2} cy={size / 2} r={r} className="fl-ring-bg" strokeWidth={stroke} fill="none" />
+        <circle cx={size / 2} cy={size / 2} r={r} className="fl-ring-fg" strokeWidth={stroke} fill="none" strokeLinecap="round" strokeDasharray={`${(v / 100) * circ} ${circ}`} transform={`rotate(-90 ${size / 2} ${size / 2})`} />
+      </svg>
+      <b style={{ fontSize: size > 60 ? 18 : size > 44 ? 12 : 11.5 }}>{Math.round(v)}%</b>
+    </span>
+  );
+}
+
 function Icon({ name, size = 15 }: { name: keyof typeof ICONS; size?: number }) {
   return <svg className="fl-ico" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }
@@ -232,17 +249,13 @@ export default function ProjectFlowPage() {
                     <li key={p.id}>
                       <button type="button" className={`fl-proj${p.id === pid ? ' on' : ''}`} onClick={() => { setPick(p.id); setEdit(null); setNewPhase(null); }}>
                         <span className="fl-proj-row">
-                          <span className="fl-proj-badge"><Icon name="folder" size={16} /></span>
+                          <span className="fl-proj-badge">{p.title.trim().charAt(0).toUpperCase()}</span>
                           <span className="fl-proj-text">
                             <span className="fl-proj-name"><span className="fl-proj-title">{p.title}</span>{p.late && <i className="fl-dot" title="Something is late" />}</span>
                             <span className="fl-proj-sub">{p.assignee ?? 'No client'}</span>
+                            <span className="fl-proj-meta"><Icon name="layers" size={12} /> {f.phases.length} · <Icon name="flag" size={12} /> {f.milestones}</span>
                           </span>
-                          <b className="fl-proj-pct">{p.progress}%</b>
-                        </span>
-                        <span className="fl-track"><span className={p.progress >= 100 ? 'full' : ''} style={{ width: `${p.progress}%` }} /></span>
-                        <span className="fl-proj-chips">
-                          <span><Icon name="layers" size={12} /> {f.phases.length} {f.phases.length === 1 ? 'phase' : 'phases'}</span>
-                          <span><Icon name="flag" size={12} /> {f.milestones} {f.milestones === 1 ? 'milestone' : 'milestones'}</span>
+                          <Ring pct={p.progress} size={42} late={p.late} stroke={4} />
                         </span>
                       </button>
                     </li>
@@ -260,7 +273,7 @@ export default function ProjectFlowPage() {
                 <div className="pm-panel fl-top">
                   <div>
                     <div className="fl-head">
-                      <span className="fl-title-ico"><Icon name="folder" size={20} /></span>
+                      <Ring pct={current.progress} size={48} late={flow.late > 0} stroke={4} />
                       <div className="fl-head-text">
                         <h2 className="fl-title">{current.title}</h2>
                         <p className="fl-sub">{current.assignee ?? 'No client'} · {range(current)}</p>
@@ -270,7 +283,6 @@ export default function ProjectFlowPage() {
                   <div className="fl-stats">
                     <div><b>{phaseCount}</b><span><Icon name="layers" size={13} /> Phases</span></div>
                     <div><b>{flow.milestones}</b><span><Icon name="flag" size={13} /> Milestones</span></div>
-                    <div><b>{current.progress}%</b><span><Icon name="gauge" size={13} /> Progress</span></div>
                     <div><b className={flow.late > 0 ? 'bad' : ''}>{flow.late}</b><span><Icon name="alert" size={13} /> Late</span></div>
                   </div>
                   {flow.hasPhases && (
@@ -298,7 +310,7 @@ export default function ProjectFlowPage() {
                   return (
                     <div key={p.id} className="pm-panel fl-phase">
                       <div className="fl-phase-head">
-                        <span className="fl-num">{i + 1}</span>
+                        <span className={`fl-num st-${phaseState(p)}`}>{phaseState(p) === 'done' ? <Icon name="check" size={15} /> : i + 1}</span>
                         <div className="fl-phase-name">
                           {renaming ? (
                             <span className="fl-edit">
@@ -309,7 +321,7 @@ export default function ProjectFlowPage() {
                           ) : <span className="fl-name-row"><h3>{p.title}</h3><span className={`status-pill ${st.cls}`}>{st.label}</span></span>}
                           <span className="fl-sub fl-sub-ico"><Icon name="calendar" size={13} /> {range(p)} · {p.done} of {p.total} milestones done</span>
                         </div>
-                        <div className="fl-ms-prog wide"><span className="fl-track"><span className={p.progress >= 100 ? 'full' : p.late ? 'late' : ''} style={{ width: `${p.progress}%` }} /></span><b>{p.progress}%</b></div>
+                        <Ring pct={p.progress} size={46} late={p.late} />
                         <div className="fl-tools">
                           <button type="button" title="Move up" aria-label={`Move ${p.title} up`} disabled={busy || i === 0} onClick={() => void run(() => savePhaseOrder(moveId(ids, p.id, -1)))}><Icon name="up" size={14} /></button>
                           <button type="button" title="Move down" aria-label={`Move ${p.title} down`} disabled={busy || i === ids.length - 1} onClick={() => void run(() => savePhaseOrder(moveId(ids, p.id, 1)))}><Icon name="down" size={14} /></button>

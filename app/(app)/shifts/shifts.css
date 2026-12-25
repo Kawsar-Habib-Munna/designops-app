@@ -171,3 +171,7 @@
 .pm-root .gt-grip.r { right: -4px; }
 .pm-root .gt-grip::after { content: ''; position: absolute; top: 25%; bottom: 25%; left: 4px; width: 2px; border-radius: 2px; background: currentColor; opacity: 0; transition: opacity .12s; }
 .pm-root .gt-bar:hover .gt-grip::after, .pm-root .gt-bar.sizing .gt-grip::after { opacity: .55; }
+
+/* the grid is exactly as wide as the buttons above it: no side margin of its own */
+.pm-root .sh-panel .pm-scroll.sh-scroll { margin: 0; }
+@media (max-width: 760px) { .pm-root .sh-panel .pm-scroll.sh-scroll { margin: 0; } }

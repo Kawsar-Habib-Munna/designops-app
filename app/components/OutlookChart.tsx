@@ -14,6 +14,7 @@ export type OutlookBucket = {
   tasks: number;
   hours: number; // sum of the tasks' estimated hours (often 0 when nobody estimated)
   overdue?: boolean;
+  short?: string; // a shorter label for the axis when the full one is too wide (the tooltip and table keep the full label)
 };
 
 const PLOT_HEIGHT = 190;
@@ -28,6 +29,22 @@ function niceStep(max: number): number {
   return 10 * mag;
 }
 
+export type OutlookView = 'chart' | 'table';
+
+// the chart / table icon switch; the card can place it anywhere (for example in its heading) by controlling the view itself
+export function OutlookViewSwitch({ view, onChange }: { view: OutlookView; onChange: (v: OutlookView) => void }) {
+  return (
+    <div className="oc-seg" role="group" aria-label="Outlook view">
+      <button type="button" className={view === 'chart' ? 'active' : ''} onClick={() => onChange('chart')} title="Chart" aria-label="Chart view" aria-pressed={view === 'chart'}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 4v16h16" /><path d="M8 16v-5" /><path d="M12 16V8" /><path d="M16 16v-3" /></svg>
+      </button>
+      <button type="button" className={view === 'table' ? 'active' : ''} onClick={() => onChange('table')} title="Table" aria-label="Table view" aria-pressed={view === 'table'}>
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18" /><path d="M3 15h18" /><path d="M9 10v10" /></svg>
+      </button>
+    </div>
+  );
+}
+
 export default function OutlookChart({
   buckets,
   undated,
@@ -35,6 +52,8 @@ export default function OutlookChart({
   periodLabel = 'Week',
   showHours = true,
   noun = 'task',
+  view: controlledView,
+  onViewChange,
 }: {
   buckets: OutlookBucket[];
   undated: number;
@@ -43,8 +62,12 @@ export default function OutlookChart({
   // the estimated-hours detail (tooltip + table column); off when the caller does not compute hours
   showHours?: boolean;
   noun?: string;
+  // when the card owns the switch (placed in its heading), it passes the view in and listens for changes
+  view?: OutlookView;
+  onViewChange?: (v: OutlookView) => void;
 }) {
-  const [view, setView] = useState<'chart' | 'table'>('chart');
+  const [ownView, setView] = useState<OutlookView>('chart');
+  const view = controlledView ?? ownView;
   const [hover, setHover] = useState<{ index: number; x: number; y: number; flip: boolean } | null>(null);
 
   const total = buckets.reduce((sum, b) => sum + b.tasks, 0);
@@ -70,14 +93,7 @@ export default function OutlookChart({
     <div className="oc">
       <div className="oc-toolbar">
         <span className="oc-caption">{caption}</span>
-        <div className="oc-seg" role="group" aria-label="Outlook view">
-          <button type="button" className={view === 'chart' ? 'active' : ''} onClick={() => setView('chart')}>
-            Chart
-          </button>
-          <button type="button" className={view === 'table' ? 'active' : ''} onClick={() => setView('table')}>
-            Table
-          </button>
-        </div>
+        {!onViewChange && <OutlookViewSwitch view={view} onChange={setView} />}
       </div>
 
       {view === 'chart' ? (
@@ -114,7 +130,7 @@ export default function OutlookChart({
                         <span className="oc-val tabular">{b.tasks}</span>
                       </span>
                     </div>
-                    <span className="oc-xlabel">{b.label}</span>
+                    <span className="oc-xlabel">{b.short ? (<><span className="oc-full">{b.label}</span><span className="oc-short">{b.short}</span></>) : b.label}</span>
                   </div>
                 ))}
               </div>

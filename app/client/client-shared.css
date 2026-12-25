@@ -804,3 +804,13 @@ body .client-portal .shell, body .client-portal .main, body .client-portal .cont
 
 /* ---- content area background #f3f4fd (cards stay white) ---- */
 body .client-portal, body .client-portal .shell, body .client-portal .main, body .client-portal .content { background: #f3f4fd; }
+
+/* ---- phones: nothing is wider than the screen ---- */
+@media (max-width: 760px) {
+  body .client-portal .content, body .client-portal .main { min-width: 0; max-width: 100%; }
+  body .client-portal .content { padding-left: 14px; padding-right: 14px; }
+  body .client-portal .dx-card, body .client-portal .dx-action, body .client-portal .dx-hero { min-width: 0; max-width: 100%; }
+  body .client-portal table { max-width: 100%; }
+  body .client-portal .btn, body .client-portal .cp-btn { max-width: 100%; }
+  body .client-portal h1, body .client-portal h2, body .client-portal .dx-title { overflow-wrap: anywhere; }
+}

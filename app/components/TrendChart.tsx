@@ -4,6 +4,7 @@
 // end dot with a 2px surface ring, hairline gridlines, selective x labels (first / middle / last), a crosshair that
 // snaps to the nearest day with a tooltip, arrow-key support, and a Table view. Labels render as React text only.
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { OutlookViewSwitch } from './OutlookChart';
 import './dash-charts.css';
 
 export type TrendPoint = { date: string; label: string; sub: string; value: number };
@@ -61,8 +62,10 @@ function smoothPath(pts: { x: number; y: number }[]): string {
   return d;
 }
 
-export default function TrendChart({ points, noun = 'task' }: { points: TrendPoint[]; noun?: string }) {
-  const [view, setView] = useState<'chart' | 'table'>('chart');
+export default function TrendChart({ points, noun = 'task', view: controlledView, onViewChange }: { points: TrendPoint[]; noun?: string; view?: 'chart' | 'table'; onViewChange?: (v: 'chart' | 'table') => void }) {
+  // the card can own the chart / table switch (placed in its heading) by passing the view in
+  const [ownView, setView] = useState<'chart' | 'table'>('chart');
+  const view = controlledView ?? ownView;
   const [idx, setIdx] = useState<number | null>(null);
   const svgRef = useRef<SVGSVGElement>(null);
 
@@ -101,14 +104,7 @@ export default function TrendChart({ points, noun = 'task' }: { points: TrendPoi
     <div className="tc">
       <div className="tc-toolbar">
         <span className="tc-caption">Marked done per day · last {n} days</span>
-        <div className="tc-seg" role="group" aria-label="Trend view">
-          <button type="button" className={view === 'chart' ? 'active' : ''} onClick={() => setView('chart')}>
-            Chart
-          </button>
-          <button type="button" className={view === 'table' ? 'active' : ''} onClick={() => setView('table')}>
-            Table
-          </button>
-        </div>
+        {!onViewChange && <OutlookViewSwitch view={view} onChange={setView} />}
       </div>
 
       {view === 'chart' ? (

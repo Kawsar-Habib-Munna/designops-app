@@ -56,3 +56,41 @@
 .oc-cols:has(.oc-col.is-hover) .oc-col:not(.is-hover) .oc-bar { opacity: .35; }
 .oc-cols:has(.oc-col.is-hover) .oc-col:not(.is-hover) .oc-val { opacity: .55; }
 .oc-col.is-hover .oc-xlabel { color: var(--ink, #14141a); font-weight: 600; }
+
+/* day labels stay on one line (smaller type when the card is narrow) */
+.oc-xlabel { white-space: nowrap; overflow-wrap: normal; padding: 0; font-size: 11px; letter-spacing: -0.01em; }
+.oc-cols { gap: 2px; }
+@media (max-width: 1500px) { .oc-xlabel { font-size: 10.5px; letter-spacing: -0.02em; } }
+
+/* breathing room between the day labels */
+.oc-cols { gap: 8px; }
+.oc-xlabel { font-size: 10.5px; letter-spacing: -0.02em; }
+@media (max-width: 1500px) { .oc-xlabel { font-size: 10px; } }
+
+/* more air between the day labels */
+.oc-cols { gap: 10px; }
+
+.oc-cols { gap: 6px; }
+
+/* chart / table switch uses icons */
+.oc-seg button { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 26px; padding: 0; }
+
+/* the chart / table switch sits in the footer, right after "N tasks in view" */
+.oc-foot .oc-seg { margin-left: 8px; vertical-align: middle; }
+.oc-foot > span:first-child { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.oc-toolbar { margin-bottom: 12px; }
+
+/* the switch is back in the toolbar, top right of the chart */
+.oc-toolbar { margin-bottom: 18px; }
+
+/* narrow cards (phones): the short label ("Tmrw") replaces the long one, so the day labels never touch */
+.oc { container-type: inline-size; }
+.oc-short { display: none; }
+@container (max-width: 440px) {
+  .oc-full { display: none; }
+  .oc-short { display: inline; }
+  .oc-cols { gap: 3px; }
+  .oc-xlabel { font-size: 10px; letter-spacing: -0.02em; }
+  .oc-frame { grid-template-columns: 22px minmax(0, 1fr); column-gap: 4px; }
+}
+@container (max-width: 340px) { .oc-xlabel { font-size: 9px; } .oc-bar { width: 18px; } }

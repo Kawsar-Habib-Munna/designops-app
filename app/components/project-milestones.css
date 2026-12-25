@@ -72,3 +72,5 @@
 .pdm-pager-btn:hover:not(:disabled):not(.active) { border-color: var(--accent); color: var(--accent); }
 .pdm-pager-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .pdm-pager-btn:disabled { opacity: 0.4; cursor: default; }
+
+@media (max-width: 640px) { .pdm-pager { flex-wrap: wrap; justify-content: center; padding: 12px; } .pdm-pager-ctrl { flex-wrap: wrap; justify-content: center; } }

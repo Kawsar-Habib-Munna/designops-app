@@ -38,6 +38,7 @@ export function dueNextDays(tasks: ChartTask[], today: string, days = 7): { buck
     buckets.push({
       key: isoOf(d),
       label: i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString('en-GB', { weekday: 'short' }),
+      short: i === 1 ? 'Tmrw' : undefined,
       range: d.toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'short' }),
       tasks: 0,
       hours: 0,

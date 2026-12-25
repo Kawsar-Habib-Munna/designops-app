@@ -82,3 +82,24 @@
 
 /* a title with a second line (the project and its client) */
 .pm-root .hy-stack { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+
+/* closer columns: a narrower Dates column and smaller gaps, so Dates and Owner sit next to each other */
+.pm-root .hy-tree { --hy-date: 140px; --hy-gap: 28px; --hy-extra: 20px; }
+
+/* column lines: a thin vertical line before each column, running the full height of every row */
+.pm-root .hy-meta, .pm-root .hy-h-meta { align-self: stretch; }
+.pm-root .c-count, .pm-root .c-prog, .pm-root .c-date, .pm-root .c-who { box-sizing: border-box; align-self: stretch; display: flex; align-items: center; border-left: 1px solid var(--border-soft); padding-left: 16px; }
+.pm-root .c-date { flex-direction: column; align-items: flex-start; justify-content: center; }
+.pm-root .c-prog { margin-right: 0; }
+.pm-root .hy-tree { --hy-count: 100px; --hy-prog: 216px; --hy-date: 156px; --hy-who: 176px; --hy-gap: 12px; --hy-extra: 0px; }
+.pm-root .hy-h-meta .c-count, .pm-root .hy-h-meta .c-prog, .pm-root .hy-h-meta .c-date, .pm-root .hy-h-meta .c-who { align-items: center; }
+
+/* the progress bar fills its column again */
+.pm-root .c-prog > .hy-prog { flex: 1; min-width: 0; }
+.pm-root .c-prog .hy-track { min-width: 40px; }
+
+/* dates (the heading and every row) start at the left edge of their column */
+.pm-root .hy-h-meta .c-date, .pm-root .hy-meta .c-date { align-items: flex-start; text-align: left; }
+.pm-root .c-date .hy-date, .pm-root .c-date .hy-hint { text-align: left; align-self: flex-start; }
+
+@media (max-width: 700px) { .pm-root .hy-tree { margin: 0 8px; padding: 4px 4px 14px; } }

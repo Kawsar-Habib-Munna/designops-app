@@ -34,6 +34,16 @@ const ICONS: Record<Kind | 'chev' | 'arrow', string> = {
   chev: '<path d="m9 6 6 6-6 6"/>',
   arrow: '<path d="M5 5v6a3 3 0 0 0 3 3h11"/><path d="m15 10 4 4-4 4"/>',
 };
+// small line icons for the row tools (add / rename / delete)
+const TOOL_ICONS = {
+  plus: '<path d="M12 5v14"/><path d="M5 12h14"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>',
+  trash: '<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/>',
+} as const;
+function ToolIcon({ name }: { name: keyof typeof TOOL_ICONS }) {
+  return <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: TOOL_ICONS[name] }} />;
+}
+
 function Icon({ name, size = 16 }: { name: keyof typeof ICONS; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ICONS[name] }} />;
 }
@@ -214,9 +224,9 @@ export default function HierarchyPage() {
                         {n.late && n.kind !== 'project' && <span className="hy-tag bad">Late</span>}
                       </div>
                       <div className="hy-tools">
-                        {n.kind === 'project' && raw?.phasesReady && <button type="button" className="hy-link" onClick={(e) => { e.stopPropagation(); setEdit({ mode: 'add', id: n.id, text: '' }); if (!isOpen) toggle(n.id); }}>+ Phase</button>}
-                        {realPhase && <button type="button" className="hy-link" onClick={(e) => { e.stopPropagation(); setEdit({ mode: 'rename', id: n.id, text: n.title }); }}>Rename</button>}
-                        {realPhase && <button type="button" className="hy-link bad" disabled={busy} onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete the phase “${n.title}”? Its milestones stay in the project, outside any phase.`)) void run(() => deletePhase(n.id)); }}>Delete</button>}
+                        {n.kind === 'project' && raw?.phasesReady && <button type="button" className="hy-link hy-ico" title="Add a phase" aria-label="Add a phase" onClick={(e) => { e.stopPropagation(); setEdit({ mode: 'add', id: n.id, text: '' }); if (!isOpen) toggle(n.id); }}><ToolIcon name="plus" /></button>}
+                        {realPhase && <button type="button" className="hy-link hy-ico" title="Rename the phase" aria-label={`Rename ${n.title}`} onClick={(e) => { e.stopPropagation(); setEdit({ mode: 'rename', id: n.id, text: n.title }); }}><ToolIcon name="edit" /></button>}
+                        {realPhase && <button type="button" className="hy-link hy-ico bad" title="Delete the phase" aria-label={`Delete ${n.title}`} disabled={busy} onClick={(e) => { e.stopPropagation(); if (window.confirm(`Delete the phase “${n.title}”? Its milestones stay in the project, outside any phase.`)) void run(() => deletePhase(n.id)); }}><ToolIcon name="trash" /></button>}
                         {n.kind === 'milestone' && !n.virtual && phases.length > 0 && (
                           <select className="hy-select" value={n.phaseId ?? ''} disabled={busy} onClick={(e) => e.stopPropagation()} onChange={(e) => void run(() => setMilestonePhase(n.id, e.target.value || null))} aria-label="Phase">
                             <option value="">No phase</option>

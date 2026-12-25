@@ -123,7 +123,8 @@ export default function ReportsPage() {
 
         <section className="pm-panel rp-sec" id="rp-money">
           <div className="rp-head">
-            <div>
+            <span className="rp-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+            <div className="rp-head-text">
               <h3>Money by project</h3>
               <p className="pm-muted">In {BASE}. Received = confirmed payments. {fin.totals.skipped > 0 && <b>{fin.totals.skipped} {fin.totals.skipped === 1 ? 'project is' : 'projects are'} left out of the totals (no budget, or no exchange rate for its currency).</b>}</p>
             </div>
@@ -149,7 +150,8 @@ export default function ReportsPage() {
 
         <section className="pm-panel rp-sec" id="rp-delivery">
           <div className="rp-head">
-            <div>
+            <span className="rp-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg></span>
+            <div className="rp-head-text">
               <h3>Milestones finished</h3>
               <p className="pm-muted">The last six months, all projects. Dark = finished on or before the due date.</p>
             </div>
@@ -171,7 +173,8 @@ export default function ReportsPage() {
 
         <section className="pm-panel rp-sec" id="rp-effort">
           <div className="rp-head">
-            <div>
+            <span className="rp-ico"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+            <div className="rp-head-text">
               <h3>Effort: estimated against logged hours</h3>
               <p className="pm-muted">Estimated = the hours on the tasks. Logged = time the team recorded.{raw && !raw.timeReady && <b> Time logging is not set up yet, so nothing is logged.</b>}</p>
             </div>

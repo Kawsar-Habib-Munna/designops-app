@@ -281,3 +281,22 @@
 
 /* ==== content area background #f3f4fd ==== */
 .client-confirm-root, .client-confirm-root .shell, .client-confirm-root .main, .client-confirm-root .content, .client-confirm-root .cf-shell { background: #f3f4fd; }
+
+/* ==== phones ==== */
+@media (max-width: 600px) {
+  .client-confirm-root .cf-hero { gap: 12px; }
+  .client-confirm-root .cf-hero .cf-title { font-size: 21px; }
+  .client-confirm-root .cf-hero .cf-sub { font-size: 13.5px; }
+  .client-confirm-root .cf-pay-table, .client-confirm-root .cf-pay-table tbody, .client-confirm-root .cf-pay-table tr { display: block; width: 100%; }
+  .client-confirm-root .cf-pay-table tr { position: relative; padding: 10px 40px 10px 0; border-bottom: 1px dashed var(--border); }
+  .client-confirm-root .cf-pay-table tr:last-child { border-bottom: none; padding-bottom: 0; }
+  .client-confirm-root .cf-pay-table th, .client-confirm-root .cf-pay-table td { display: block; width: auto; padding: 0; border: none; }
+  .client-confirm-root .cf-pay-table th { margin-bottom: 2px; font-size: 12px; }
+  .client-confirm-root .cf-pay-table td.cf-pay-copy { position: absolute; right: 0; top: 50%; transform: translateY(-50%); width: auto; }
+  .client-confirm-root .cf-form-card .cp-field-row { grid-template-columns: minmax(0, 1fr); }
+  .client-confirm-root .cf-summary-grid > div { padding: 12px 16px; }
+  .client-confirm-root .cf-summary-top { padding: 14px 16px; }
+  .client-confirm-root .cf-sow-row { flex-direction: column; align-items: stretch; }
+  .client-confirm-root .cf-sow-row .cp-btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 600px) { .client-confirm-root .cf-form-card .cp-field-row { flex-direction: column; gap: 0; } }

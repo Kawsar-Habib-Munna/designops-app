@@ -1785,3 +1785,32 @@
 .dashboard-root .pcard-pager-btn:hover:not(:disabled):not(.active) { border-color: var(--accent); color: var(--accent); }
 .dashboard-root .pcard-pager-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .dashboard-root .pcard-pager-btn:disabled { opacity: 0.4; cursor: default; }
+
+/* the due-by-day chart (third card) gets more width so the day labels fit on one line */
+@media (min-width: 1101px) { .dashboard-root .an-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr); } }
+
+/* the chart / table switch sits in the card heading, before the count */
+.dashboard-root .an-card-head .oc-seg { margin-left: auto; flex: none; }
+.dashboard-root .an-card-head .oc-seg + .an-stat { margin-left: 0; }
+
+/* cleaner heading switch: two small round icon buttons, no box, a divider before the count */
+.dashboard-root .an-card-head .oc-seg { gap: 4px; padding: 0; background: none; border: none; box-shadow: none; }
+.dashboard-root .an-card-head .oc-seg button { width: 28px; height: 28px; border-radius: 50%; color: var(--ink-faint); background: none; box-shadow: none; }
+.dashboard-root .an-card-head .oc-seg button:hover { background: var(--bg); color: var(--ink); }
+.dashboard-root .an-card-head .oc-seg button.active { background: var(--accent-soft); color: var(--accent); box-shadow: none; }
+.dashboard-root .an-card-head .oc-seg + .an-stat { padding-left: 14px; margin-left: 2px; border-left: 1px solid var(--border); line-height: 1.1; }
+
+/* chart cards that stretch to the tallest card: the chart sits in the middle of the free space, the footer stays at the bottom */
+.dashboard-root .an-card-body:has(> .tc, > .oc) { display: flex; flex-direction: column; }
+.dashboard-root .an-card-body > .tc, .dashboard-root .an-card-body > .oc { flex: 1; display: flex; flex-direction: column; }
+.dashboard-root .an .tc-chart, .dashboard-root .an .tc-table, .dashboard-root .an .oc-chart, .dashboard-root .an .oc-table { margin-block: auto; }
+.dashboard-root .an .tc-foot, .dashboard-root .an .oc-foot { margin-top: 0; }
+.dashboard-root .an .tc-chart + .tc-foot, .dashboard-root .an .tc-table + .tc-foot, .dashboard-root .an .oc-chart + .oc-foot, .dashboard-root .an .oc-table + .oc-foot { margin-top: 12px; }
+
+/* ===== phones: pagers wrap, chart heads and cards never overflow ===== */
+@media (max-width: 640px) {
+  .dashboard-root .pcard-pager { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .dashboard-root .pcard-pager-ctrl { flex-wrap: wrap; justify-content: center; }
+  .dashboard-root .an-card-head { gap: 10px; }
+  .dashboard-root .an-card-text { min-width: 0; }
+}

@@ -46,3 +46,25 @@
 .pm-root .pj-stats.wl-stats { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 @media (max-width: 1100px) { .pm-root .pj-stats.wl-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .pm-root .pj-stats.wl-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* grid lines: a line between rows and a line between columns */
+.pm-root .wl-table { border-collapse: collapse; }
+.pm-root .wl-table th, .pm-root .wl-table td { border-bottom: 1px solid var(--border-soft); }
+.pm-root .wl-table th + th, .pm-root .wl-table td + td { border-left: 1px solid var(--border-soft); }
+.pm-root .wl-table thead th { border-bottom: 1px solid var(--border); }
+.pm-root .wl-table tbody tr:last-child td { border-bottom: none; }
+.pm-root .wl-table td[colspan] { border-left: none; }
+
+/* space inside every cell, so the text does not touch the lines */
+.pm-root .wl-table th, .pm-root .wl-table td { padding: 14px 18px; }
+.pm-root .wl-table th:first-child, .pm-root .wl-table td:first-child { padding-left: 22px; }
+.pm-root .pm-table.wl-table th, .pm-root .pm-table.wl-table td { padding: 0 18px; }
+.pm-root .pm-table.wl-table th:first-child, .pm-root .pm-table.wl-table td:first-child { padding-left: 22px; }
+
+/* ===== phones ===== */
+@media (max-width: 640px) {
+  .pm-root .wl-bar { gap: 10px; }
+  .pm-root .wl-week { flex-wrap: wrap; }
+  .pm-root .pm-table.wl-table th, .pm-root .pm-table.wl-table td { padding: 0 12px; }
+  .pm-root .pm-table.wl-table th:first-child, .pm-root .pm-table.wl-table td:first-child { padding-left: 14px; }
+}
