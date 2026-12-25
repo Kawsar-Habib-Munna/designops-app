@@ -62,6 +62,9 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [personForm, setPersonForm] = useState<PersonForm | null>(null);
+  // logins for the /workspace dashboard: who already has one, and the "Give login" form
+  const [loginIds, setLoginIds] = useState<Set<string>>(new Set());
+  const [loginForm, setLoginForm] = useState<{ id: string; name: string; email: string; password: string } | null>(null);
   const [taskForm, setTaskForm] = useState<TaskForm | null>(null);
   const [showImport, setShowImport] = useState(false);
   const [preview, setPreview] = useState<{ personId: string | null } | null>(null);
@@ -89,6 +92,23 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
     };
   }, [apply]);
 
+  const loadLogins = useCallback(async () => {
+    // user_id only exists after sql/workspace.sql has been run; until then nobody has a login and the query just fails quietly
+    const { data, error } = await supabase.from('hired_people').select('id, user_id');
+    if (error) return;
+    setLoginIds(new Set(((data as { id: string; user_id: string | null }[]) ?? []).filter((r) => r.user_id).map((r) => r.id)));
+  }, []);
+  useEffect(() => {
+    let off = false;
+    void supabase.from('hired_people').select('id, user_id').then(({ data, error }) => {
+      if (off || error) return;
+      setLoginIds(new Set(((data as { id: string; user_id: string | null }[]) ?? []).filter((r) => r.user_id).map((r) => r.id)));
+    });
+    return () => {
+      off = true;
+    };
+  }, []);
+
   const projectName = useCallback((id: string | null) => (id ? projects.find((p) => p.id === id)?.name ?? null : null), [projects]);
   const today = todayISO();
 
@@ -103,6 +123,23 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
     if (error) return flash(error.code === '23505' ? 'That name is already in the list.' : error.message);
     setPersonForm(null);
     await reload();
+  }
+  async function createLogin(e: FormEvent) {
+    e.preventDefault();
+    if (!loginForm) return;
+    setSaving(true);
+    const { data: { session } } = await supabase.auth.getSession();
+    const res = await fetch('/api/team/create-hired-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
+      body: JSON.stringify({ personId: loginForm.id, email: loginForm.email.trim(), password: loginForm.password }),
+    });
+    const result = (await res.json().catch(() => ({}))) as { error?: string };
+    setSaving(false);
+    if (!res.ok) return flash(result.error ?? 'Could not create the login.');
+    flash(`Login created for ${loginForm.name}. Send them the email, the password and the /workspace link.`);
+    setLoginForm(null);
+    await loadLogins();
   }
   async function removePerson(p: HiredPerson) {
     const n = tasks.filter((t) => t.person_id === p.id).length;
@@ -208,7 +245,7 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
       <div className="ht-top">
         <div>
           <h2 className="ht-h">Hired tasks</h2>
-          <p className="ht-note">People hired for a project. They have no login, only a name here. These tasks are never counted in any progress.</p>
+          <p className="ht-note">People hired for a project. They only need a name here; give them a login if they should see their own tasks at /workspace. These tasks are never counted in any progress.</p>
         </div>
         <div className="ht-actions">
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPersonForm({ id: null, name: '', note: '' })}>+ Add person</button>
@@ -295,6 +332,11 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
                 </header>
                 <div className="ht-person-tools">
                   <button type="button" onClick={() => setPreview({ personId: p.id })} disabled={mine.length === 0}>Preview &amp; share</button>
+                  {loginIds.has(p.id) ? (
+                    <button type="button" disabled title="This person can sign in at /workspace">Has login</button>
+                  ) : (
+                    <button type="button" onClick={() => setLoginForm({ id: p.id, name: p.full_name, email: '', password: '' })}>Give login</button>
+                  )}
                   <button type="button" onClick={() => setPersonForm({ id: p.id, name: p.full_name, note: p.note ?? '' })}>Rename</button>
                   <button type="button" className="danger" onClick={() => void removePerson(p)}>Remove</button>
                 </div>
@@ -354,6 +396,25 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
               <div className="modal-foot">
                 <button type="button" className="btn btn-ghost btn-sm" onClick={() => setPersonForm(null)}>Cancel</button>
                 <button type="submit" className="btn btn-accent btn-sm" disabled={saving || !personForm.name.trim()}>{saving ? 'Saving…' : 'Save'}</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {loginForm && (
+        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget && !saving) setLoginForm(null); }}>
+          <div className="modal-box">
+            <div className="modal-title">Give {loginForm.name} a login</div>
+            <p className="ht-note">They sign in at <b>/workspace</b> and see only their own tasks, where they can mark them done. They cannot see budgets, clients or anyone else&apos;s work.</p>
+            <form onSubmit={createLogin}>
+              <label className="field-label">Email</label>
+              <input className="field-input" type="email" value={loginForm.email} onChange={(e) => setLoginForm({ ...loginForm, email: e.target.value })} placeholder="name@example.com" autoFocus required />
+              <label className="field-label">Password (at least 8 characters)</label>
+              <input className="field-input" type="text" value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} minLength={8} required autoComplete="off" />
+              <div className="modal-foot">
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLoginForm(null)}>Cancel</button>
+                <button type="submit" className="btn btn-accent btn-sm" disabled={saving || !loginForm.email.trim() || loginForm.password.length < 8}>{saving ? 'Creating…' : 'Create login'}</button>
               </div>
             </form>
           </div>
