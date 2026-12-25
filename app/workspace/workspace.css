@@ -372,8 +372,8 @@ button.ws-ptr:hover { background: #f5f6f8; }
 .ws-complete { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--ws-line-strong); background: var(--ws-surface); border-radius: 4px; padding: 7px 13px; font-weight: 500; font-size: 13.5px; color: var(--ws-soft); }
 .ws-complete:hover { border-color: var(--ws-green); color: #0a5c3b; }
 .ws-complete.on { background: #e1f9ef; border-color: var(--ws-green); color: #0a5c3b; }
-.ws-panel-body { padding: 26px 30px 48px; overflow-y: auto; flex: 1; display: grid; gap: 26px; align-content: start; }
-.ws-panel-proj { justify-self: start; }
+.ws-panel-body { padding: 26px 30px 48px; overflow-y: auto; flex: 1; display: grid; gap: 26px; align-content: start; grid-auto-rows: max-content; }
+.ws-panel-proj { justify-self: start; flex: none; min-height: 26px; }
 .ws-panel-body h2 { font-size: 25px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25; margin-top: -10px; }
 .ws-panel-body h3 { font-size: 14px; font-weight: 650; margin: 0; }
 /* "all steps are done" nudge */
