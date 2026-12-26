@@ -926,3 +926,37 @@
 .pms-opt.none{font-weight:600;color:var(--ink-soft);}
 .pms-opt.none.on{color:var(--accent);}
 .pms-opt input{width:16px;height:16px;accent-color:var(--accent);flex:none;margin:0;}
+
+/* ---- filter row (TaskFilterBar): the same look as the Team tasks board in /workspace ---- */
+.tasklist-root .tfb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
+.tasklist-root .tfb-search{display:flex;align-items:center;gap:8px;height:36px;flex:0 1 260px;min-width:170px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--surface);color:var(--ink-soft);}
+.tasklist-root .tfb-search:focus-within{border-color:var(--accent);}
+.tasklist-root .tfb-search input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13.5px;color:var(--ink);}
+.tasklist-root .tfb-menu{position:relative;}
+.tasklist-root .tfb-btn{display:inline-flex;align-items:center;gap:7px;height:36px;padding:0 11px;border:0;border-radius:8px;background:transparent;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;white-space:nowrap;}
+.tasklist-root .tfb-btn:hover{background:var(--surface-muted);}
+.tasklist-root .tfb-btn svg:first-child{color:var(--ink-soft);}
+.tasklist-root .tfb-btn.on{background:var(--accent-soft);color:var(--accent);}
+.tasklist-root .tfb-btn.on svg:first-child{color:var(--accent);}
+.tasklist-root .tfb-btn-l{max-width:170px;overflow:hidden;text-overflow:ellipsis;}
+.tasklist-root .tfb-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);}
+.tasklist-root .tfb-scrim{position:fixed;inset:0;z-index:110;background:none;border:0;padding:0;cursor:default;}
+.tasklist-root .tfb-pop{position:absolute;z-index:120;top:calc(100% + 4px);left:0;min-width:210px;max-height:360px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:var(--shadow-lg);padding:6px;}
+.tasklist-root .tfb-list{list-style:none;margin:0;padding:0;}
+.tasklist-root .tfb-list button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;border:0;background:none;padding:8px 10px;border-radius:6px;text-align:left;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;}
+.tasklist-root .tfb-list button:hover{background:var(--surface-muted);}
+.tasklist-root .tfb-list button.on{color:var(--accent);font-weight:600;}
+.tasklist-root .tfb-datepop{min-width:250px;}
+.tasklist-root .tfb-by{display:flex;gap:4px;background:var(--surface-muted);border-radius:8px;padding:3px;margin-bottom:6px;}
+.tasklist-root .tfb-by button{flex:1;border:0;background:transparent;border-radius:6px;padding:6px 8px;font:inherit;font-size:13px;color:var(--ink-soft);cursor:pointer;}
+.tasklist-root .tfb-by button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12);}
+.tasklist-root .tfb-range{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-top:1px solid var(--border);margin-top:6px;padding:8px 4px 2px;}
+.tasklist-root .tfb-range>span{grid-column:1/-1;font-size:12px;color:var(--ink-soft);}
+.tasklist-root .tfb-range input{min-width:0;border:1px solid var(--border);border-radius:6px;padding:6px;font:inherit;font-size:13px;color:var(--ink);background:var(--surface);}
+.tasklist-root .tfb-range.on input{border-color:var(--accent);}
+.tasklist-root .tfb-clear{display:block;width:100%;margin-top:6px;border:0;background:none;padding:8px;border-radius:6px;font:inherit;font-size:13px;color:var(--ink-soft);cursor:pointer;}
+.tasklist-root .tfb-clear:hover{background:var(--surface-muted);}
+.tasklist-root .tfb-reset{border:0;background:none;font:inherit;font-size:13px;color:var(--accent);cursor:pointer;padding:0 6px;}
+.tasklist-root .tfb-sbar{display:flex;height:10px;flex:1 1 140px;min-width:100px;max-width:420px;margin-left:auto;border-radius:999px;overflow:hidden;background:var(--border-soft);}
+.tasklist-root .tfb-sbar i{display:block;height:100%;}
+@media (max-width:720px){.tasklist-root .tfb-search{flex:1 1 100%;}.tasklist-root .tfb-sbar{flex:1 1 100%;max-width:none;margin-left:0;}}

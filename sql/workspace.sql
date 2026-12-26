@@ -99,3 +99,6 @@ end;
 $$;
 revoke all on function public.workspace_hired_set_status(uuid, text) from public;
 grant execute on function public.workspace_hired_set_status(uuid, text) to authenticated;
+
+-- 7. a profile photo for hired people (set from Tasks > Hired tasks > "Add photo")
+alter table hired_people add column if not exists avatar_url text;

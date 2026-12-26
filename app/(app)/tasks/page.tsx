@@ -18,6 +18,8 @@ import './tasks.css';
 import { supabase } from '@/lib/supabaseClient';
 import { useSession } from '@/lib/useSession';
 import { relativeTimeBn, todayISO } from '@/lib/format';
+import { dateMatches, NO_DATE_FILTER, type DateFilter } from '@/lib/dateFilter';
+import TaskFilterBar from './TaskFilterBar';
 import { STATUS_META, PRIORITY_META, type TaskStatus, type TaskPriority } from '@/lib/taskMeta';
 import { sendNotifications } from '@/lib/notify';
 import { parseTaskText, matchMember, matchProject } from '@/lib/taskImport';
@@ -270,11 +272,8 @@ function TasksPageInner() {
 
   const [activeView, setActiveView] = useState<SmartView>('all');
   const [search, setSearch] = useState('');
-  const [dueDateFilter, setDueDateFilter] = useState('');
-  const [assignedDateFilter, setAssignedDateFilter] = useState('');
-  const [advOpen, setAdvOpen] = useState(false);
-  const [filterMenuOpen, setFilterMenuOpen] = useState(false);
-  const [filterMenuPos, setFilterMenuPos] = useState<{ top: number; left: number } | null>(null);
+  const [dateF, setDateF] = useState<DateFilter>(NO_DATE_FILTER);
+  const [personFilter, setPersonFilter] = useState('all');
   // 'hired' (admin only): people hired for a project, with their own separate tasks
   const [listScope, setListScope] = useState<WeeklyScope | 'hired'>('team');
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -580,10 +579,9 @@ function TasksPageInner() {
       (t) =>
         matchesView(t, activeView, user.id, today) &&
         (!q || t.title.toLowerCase().includes(q)) &&
-        (!dueDateFilter || t.due_date === dueDateFilter) &&
-        (!assignedDateFilter || t.assigned_date === assignedDateFilter)
+        dateMatches(t.due_date, t.assigned_date, dateF, today)
     );
-  }, [tasks, activeView, search, dueDateFilter, assignedDateFilter, user, today]);
+  }, [tasks, activeView, search, dateF, user, today]);
 
   // ---- List tab: per-person card grid (ঠিক /todos-এর member-grid
   // প্যাটার্নে, কিন্তু আসল tasks+checklist_items ডেটা দিয়ে)। প্রতি কার্ডের
@@ -615,16 +613,16 @@ function TasksPageInner() {
             t.person_id === p.id &&
             t.status !== 'done' &&
             (!q || t.title.toLowerCase().includes(q)) &&
-            (!dueDateFilter || t.due_date === dueDateFilter) &&
-            (!assignedDateFilter || new Date(t.created_at).toLocaleDateString('en-CA') === assignedDateFilter),
+            dateMatches(t.due_date, new Date(t.created_at).toLocaleDateString('en-CA'), dateF, today),
         ),
       }))
       .filter((h) => h.tasks.length > 0);
-  }, [shareScope, hiredData, search, dueDateFilter, assignedDateFilter]);
+  }, [shareScope, hiredData, search, dateF, today]);
 
   const memberTaskCards = useMemo(() => {
-    const noConstraint = activeView === 'all' && !search.trim() && !dueDateFilter && !assignedDateFilter;
-    const people = listScope === 'mine' && user ? assigneeOptions.filter((p) => p.id === user.id) : assigneeOptions;
+    const noConstraint = activeView === 'all' && !search.trim() && dateF.key === 'any';
+    const everyone = listScope === 'mine' && user ? assigneeOptions.filter((p) => p.id === user.id) : assigneeOptions;
+    const people = personFilter === 'all' ? everyone : everyone.filter((p) => p.id === personFilter);
     return people
       .map((p) => {
         const personTasks = tasks.filter((t) => t.assignee_id === p.id);
@@ -635,7 +633,7 @@ function TasksPageInner() {
         return { profile: p, personTasks, shown, activeCount: active.length, avgProgress };
       })
       .filter((m) => noConstraint || m.shown.length > 0);
-  }, [assigneeOptions, tasks, filtered, activeView, search, dueDateFilter, assignedDateFilter, listScope, user, checklistByTask]);
+  }, [assigneeOptions, tasks, filtered, activeView, search, dateF, personFilter, listScope, user, checklistByTask]);
 
   // Team tasks কার্ড-গ্রিড PDF এ এক্সপোর্ট — গ্রুপে শেয়ার করার জন্য। স্ক্রিনে
   // যা দেখা যাচ্ছে (ডার্ক মোডেও) তার বদলে সবসময় লাইট/প্রিন্ট-স্টাইল একটা হিডেন
@@ -1810,117 +1808,18 @@ function TasksPageInner() {
               <div className="kpi-card"><div className="kpi-top"><div className="kpi-icon" style={{ background: 'var(--positive-soft)', color: 'var(--positive)' }}><Icon name="check-circle" /></div></div><div className="kpi-value tabular" style={{ color: 'var(--positive)' }}>{loading ? '—' : kpis.completedThisWeek}</div><div className="kpi-label">Completed This Week</div><div className="kpi-deco" style={{ color: 'var(--positive)' }}><Icon name="check-circle" size={56} /></div></div>
             </div>
 
-            {/* smart views */}
-            <nav className="views-row" aria-label="Smart Views">
-              {SMART_VIEWS.map((v) => (
-                <button key={v.key} className={`view-pill${activeView === v.key ? ' active' : ''}`} onClick={() => setActiveView(v.key)}>
-                  {v.label}
-                </button>
-              ))}
-              <div className="view-sep"></div>
-              <button className={`view-pill${activeView === 'favorites' ? ' active' : ''}`} onClick={() => setActiveView('favorites')}>
-                ★ Favorites
-              </button>
-            </nav>
-
-            {/* toolbar */}
-            <div className="toolbar">
-              <div className="toolbar-search">
-                <Icon name="search" size={13} />
-                <input type="text" placeholder="টাস্ক খুঁজুন..." value={search} onChange={(e) => setSearch(e.target.value)} />
-              </div>
-              <label className={`filter-chip${assignedDateFilter ? ' applied' : ''}`} title="যেদিনের টাস্ক হিসেবে অ্যাসাইন করা হয়েছে">
-                <Icon name="calendar" size={12} /> Assigned
-                <input
-                  type="date"
-                  value={assignedDateFilter}
-                  onChange={(e) => setAssignedDateFilter(e.target.value)}
-                  style={{ border: 'none', background: 'transparent', font: 'inherit', color: 'inherit', padding: 0, outline: 'none', width: 108 }}
-                />
-                {assignedDateFilter && (
-                  <button
-                    type="button"
-                    aria-label="অ্যাসাইনড-ডেট ফিল্টার সরান"
-                    onClick={(e) => { e.preventDefault(); setAssignedDateFilter(''); }}
-                    style={{ display: 'flex', background: 'none', border: 'none', padding: 0, color: 'inherit' }}
-                  >
-                    <Icon name="close" size={10} />
-                  </button>
-                )}
-              </label>
-              <button className={`filter-chip${assignedDateFilter === todayISO() ? ' applied' : ''}`} onClick={() => setAssignedDateFilter(todayISO())}>Today</button>
-              <label className={`filter-chip${dueDateFilter ? ' applied' : ''}`} title="ডেডলাইন অনুযায়ী ফিল্টার">
-                <Icon name="calendar" size={12} /> Due
-                <input
-                  type="date"
-                  value={dueDateFilter}
-                  onChange={(e) => setDueDateFilter(e.target.value)}
-                  style={{ border: 'none', background: 'transparent', font: 'inherit', color: 'inherit', padding: 0, outline: 'none', width: 108 }}
-                />
-                {dueDateFilter && (
-                  <button
-                    type="button"
-                    aria-label="ডিউ-ডেট ফিল্টার সরান"
-                    onClick={(e) => { e.preventDefault(); setDueDateFilter(''); }}
-                    style={{ display: 'flex', background: 'none', border: 'none', padding: 0, color: 'inherit' }}
-                  >
-                    <Icon name="close" size={10} />
-                  </button>
-                )}
-              </label>
-              <div className="tf-wrap">
-                <button
-                  type="button"
-                  className={`filter-chip tf-btn${advOpen || filterMenuOpen ? ' applied' : ''}`}
-                  aria-label="Filters"
-                  aria-expanded={filterMenuOpen}
-                  onClick={(e) => {
-                    const r = e.currentTarget.getBoundingClientRect();
-                    setFilterMenuPos({ top: r.bottom + 8, left: Math.max(12, Math.min(r.right - 240, window.innerWidth - 252)) });
-                    setFilterMenuOpen((o) => !o);
-                  }}
-                >
-                  <Icon name="sliders" size={15} />
-                </button>
-                {filterMenuOpen && (
-                  <>
-                    <div className="tf-backdrop" onClick={() => setFilterMenuOpen(false)} />
-                    <div className="tf-menu" role="menu" style={filterMenuPos ?? undefined}>
-                      <button type="button" role="menuitem" className="tf-item" onClick={() => { setAdvOpen((o) => !o); setFilterMenuOpen(false); }}>
-                        <Icon name="sliders" size={14} /> {advOpen ? 'Hide advanced filters' : 'Advanced filters'}
-                      </button>
-                      <button type="button" role="menuitem" className="tf-item" disabled title="শীঘ্রই আসছে"><Icon name="filter" size={14} /> Quick filter <em>soon</em></button>
-                      <button type="button" role="menuitem" className="tf-item" disabled title="শীঘ্রই আসছে"><Icon name="sort" size={14} /> Sort <em>soon</em></button>
-                      <button type="button" role="menuitem" className="tf-item" disabled title="শীঘ্রই আসছে"><Icon name="layers" size={14} /> Group by <em>soon</em></button>
-                      <div className="tf-sep" />
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className="tf-item danger"
-                        onClick={() => {
-                          setSearch('');
-                          setActiveView('all');
-                          setDueDateFilter('');
-                          setAssignedDateFilter('');
-                          setFilterMenuOpen(false);
-                        }}
-                      >
-                        <Icon name="close" size={14} /> Clear filters
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* advanced filters (placeholder — schema-তে labels/sprint নেই) */}
-            <div className={`adv-panel${advOpen ? ' open' : ''}`}>
-              <div className="adv-grid">
-                {['Project', 'Assignee', 'Priority', 'Status', 'Workflow Stage', 'Sprint', 'Labels', 'Due Date', 'Created By', 'Client', 'Estimated Time', 'Review Status', 'Blocked', 'Recently Updated'].map((label) => (
-                  <button key={label} className="adv-chip" disabled title="শীঘ্রই আসছে">{label}</button>
-                ))}
-              </div>
-            </div>
+            {/* filters: one row, like the Team tasks board in /workspace */}
+            <TaskFilterBar
+              search={search} onSearch={setSearch}
+              views={[...SMART_VIEWS.map((v) => ({ value: v.key as string, label: v.label })), { value: 'favorites', label: '★ Favorites' }]}
+              view={activeView} onView={(v) => setActiveView(v as SmartView)}
+              people={listScope === 'mine' ? null : [{ value: 'all', label: `Everyone (${tasks.length})` }, ...assigneeOptions.map((p) => ({ value: p.id, label: `${p.full_name} (${tasks.filter((t) => t.assignee_id === p.id).length})` })).filter((o) => !o.label.endsWith('(0)'))]}
+              person={personFilter} onPerson={setPersonFilter}
+              date={dateF} onDate={setDateF}
+              parts={([['todo', 'Not started', '#787d96'], ['in_progress', 'Working on it', '#fdbc64'], ['review', 'In review', '#a25ddc'], ['done', 'Done', '#33d391']] as const).map(([k, label, color]) => ({ label, color, n: filtered.filter((t) => t.status === k).length }))}
+              canClear={!!search || activeView !== 'all' || dateF.key !== 'any' || personFilter !== 'all'}
+              onClear={() => { setSearch(''); setActiveView('all'); setDateF(NO_DATE_FILTER); setPersonFilter('all'); }}
+            />
 
             {viewCard}
 

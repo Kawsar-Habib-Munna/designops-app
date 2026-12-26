@@ -12,11 +12,12 @@ import { renderDocumentImage, renderReceiptPdf } from '@/lib/receiptPdf';
 import { HIRED_SQL } from '@/lib/hiredSql';
 import { matchMember, parseTaskText } from '@/lib/taskImport';
 import { addDays } from '@/lib/milestones';
+import HiredFilterBar, { type HFilter } from './HiredFilterBar';
+import { uploadFileToDrive, driveThumbnailUrl } from '@/lib/driveUpload';
 import { fetchHired, PRIORITY_LABEL, shareText, shortDate, type HiredCheck, type HiredPerson, type HiredPriority, type HiredTask } from '@/lib/hired';
 
 type Project = { id: string; name: string };
 // the filters of the list and of the preview (the preview starts from the list's and can be changed on its own)
-type HFilter = { q: string; person: string; project: string; status: 'open' | 'done' | 'all'; prio: '' | HiredPriority; due: '' | 'overdue' | 'today' | 'week' | 'none'; aFrom: string; aTo: string; dFrom: string; dTo: string };
 // every filter except the status one
 function hiredMatches(t: HiredTask, f: HFilter, people: HiredPerson[], today: string): boolean {
   const needle = f.q.trim().toLowerCase();
@@ -51,16 +52,17 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
   const [q, setQ] = useState('');
   const [fPerson, setFPerson] = useState('');
   const [fProject, setFProject] = useState('');
-  const [fStatus, setFStatus] = useState<'open' | 'done' | 'all'>('open');
+  const [fStatus, setFStatus] = useState<'open' | 'done' | 'all'>('all');
   const [fPrio, setFPrio] = useState<'' | HiredPriority>('');
   const [fDue, setFDue] = useState<'' | 'overdue' | 'today' | 'week' | 'none'>('');
   // date ranges: the day a task was given (assigned) and its due date
-  const [aFrom, setAFrom] = useState('');
-  const [aTo, setATo] = useState('');
+  const [aFrom, setAFrom] = useState(() => new Date().toLocaleDateString('en-CA'));
+  const [aTo, setATo] = useState(() => new Date().toLocaleDateString('en-CA'));
   const [dFrom, setDFrom] = useState('');
   const [dTo, setDTo] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [photoBusy, setPhotoBusy] = useState<string | null>(null);
   const [personForm, setPersonForm] = useState<PersonForm | null>(null);
   // logins for the /workspace dashboard: who already has one, and the "Give login" form
   const [loginIds, setLoginIds] = useState<Set<string>>(new Set());
@@ -123,6 +125,22 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
     if (error) return flash(error.code === '23505' ? 'That name is already in the list.' : error.message);
     setPersonForm(null);
     await reload();
+  }
+  async function uploadPhoto(p: HiredPerson, file: File) {
+    if (!file.type.startsWith('image/')) return flash('Please choose an image file.');
+    setPhotoBusy(p.id);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Your session expired. Sign in again.');
+      const result = await uploadFileToDrive(file, session.access_token);
+      const { error } = await supabase.from('hired_people').update({ avatar_url: result.webViewLink }).eq('id', p.id);
+      if (error) throw new Error(/avatar_url|schema cache/i.test(error.message) ? 'Run part 7 of sql/workspace.sql in Supabase first (adds the photo column).' : error.message);
+      await reload();
+    } catch (err) {
+      flash(err instanceof Error ? err.message : 'Could not upload the photo.');
+    } finally {
+      setPhotoBusy(null);
+    }
   }
   async function createLogin(e: FormEvent) {
     e.preventDefault();
@@ -210,8 +228,9 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
   const pageFilter: HFilter = { q, person: fPerson, project: fProject, status: fStatus, prio: fPrio, due: fDue, aFrom, aTo, dFrom, dTo };
   const matchesFilters = (t: HiredTask) => hiredMatches(t, pageFilter, people, today);
   const filteredTasks = tasks.filter((t) => matchesFilters(t) && statusOk(t, fStatus));
-  const shownTasks = (personId: string) => filteredTasks.filter((t) => t.person_id === personId);
-  const filtering = !!(q.trim() || fPerson || fProject || fPrio || fDue || aFrom || aTo || dFrom || dTo || fStatus !== 'open');
+  // finished tasks stay on the list (last, struck through) so ticking one off never looks like it was deleted
+  const shownTasks = (personId: string) => filteredTasks.filter((t) => t.person_id === personId).sort((a, b) => Number(a.status === 'done') - Number(b.status === 'done'));
+  const filtering = !!(q.trim() || fPerson || fProject || fPrio || fDue || aFrom || aTo || dFrom || dTo || fStatus !== 'all');
   const visiblePeople = filtering ? people.filter((p) => shownTasks(p.id).length > 0) : people;
   const clearFilters = () => {
     setQ('');
@@ -256,47 +275,22 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
       </div>
 
       {people.length > 0 && (
-        <div className="ht-filters" role="search" aria-label="Filter hired tasks">
-          <input className="ht-f-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search tasks or people…" aria-label="Search" />
-          <select value={fPerson} onChange={(e) => setFPerson(e.target.value)} aria-label="Person">
-            <option value="">All people</option>
-            {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-          </select>
-          <select value={fProject} onChange={(e) => setFProject(e.target.value)} aria-label="Project">
-            <option value="">All projects</option>
-            <option value="none">No project</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <select value={fStatus} onChange={(e) => setFStatus(e.target.value as 'open' | 'done' | 'all')} aria-label="Status">
-            <option value="open">Open</option>
-            <option value="done">Finished</option>
-            <option value="all">Open and finished</option>
-          </select>
-          <select value={fPrio} onChange={(e) => setFPrio(e.target.value as '' | HiredPriority)} aria-label="Priority">
-            <option value="">Any priority</option>
-            {(Object.keys(PRIORITY_LABEL) as HiredPriority[]).map((k) => <option key={k} value={k}>{PRIORITY_LABEL[k]}</option>)}
-          </select>
-          <select value={fDue} onChange={(e) => setFDue(e.target.value as typeof fDue)} aria-label="Due date">
-            <option value="">Any due status</option>
-            <option value="overdue">Overdue</option>
-            <option value="today">Due today</option>
-            <option value="week">Due in 7 days</option>
-            <option value="none">No due date</option>
-          </select>
-          <div className="ht-f-range" role="group" aria-label="Assigned date">
-            <span>Assigned</span>
-            <input type="date" value={aFrom} max={aTo || undefined} onChange={(e) => setAFrom(e.target.value)} aria-label="Assigned from" />
-            <i>–</i>
-            <input type="date" value={aTo} min={aFrom || undefined} onChange={(e) => setATo(e.target.value)} aria-label="Assigned to" />
-          </div>
-          <div className="ht-f-range" role="group" aria-label="Due date range">
-            <span>Due</span>
-            <input type="date" value={dFrom} max={dTo || undefined} onChange={(e) => setDFrom(e.target.value)} aria-label="Due from" />
-            <i>–</i>
-            <input type="date" value={dTo} min={dFrom || undefined} onChange={(e) => setDTo(e.target.value)} aria-label="Due to" />
-          </div>
-          {filtering && <button type="button" className="ht-f-clear" onClick={clearFilters}>Clear filters</button>}
-        </div>
+        <HiredFilterBar
+          value={{ q, person: fPerson, project: fProject, status: fStatus, prio: fPrio, due: fDue, aFrom, aTo, dFrom, dTo }}
+          onChange={(p) => {
+            if (p.q !== undefined) setQ(p.q);
+            if (p.person !== undefined) setFPerson(p.person);
+            if (p.project !== undefined) setFProject(p.project);
+            if (p.status !== undefined) setFStatus(p.status);
+            if (p.prio !== undefined) setFPrio(p.prio);
+            if (p.due !== undefined) setFDue(p.due);
+            if (p.aFrom !== undefined) setAFrom(p.aFrom);
+            if (p.aTo !== undefined) setATo(p.aTo);
+            if (p.dFrom !== undefined) setDFrom(p.dFrom);
+            if (p.dTo !== undefined) setDTo(p.dTo);
+          }}
+          people={people} projects={projects} canClear={filtering} onClear={clearFilters} clearLabel="Clear filters"
+        />
       )}
 
       {people.length === 0 ? (
@@ -323,7 +317,14 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
             return (
               <section className="ht-person" key={p.id}>
                 <header className="ht-person-head">
-                  <span className="ht-avatar" aria-hidden="true">{initials(p.full_name)}</span>
+                  <span className="ht-avatar" aria-hidden="true">
+                    {p.avatar_url ? (
+                      <>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={driveThumbnailUrl(p.avatar_url)} alt="" referrerPolicy="no-referrer" />
+                      </>
+                    ) : initials(p.full_name)}
+                  </span>
                   <div className="ht-person-name">
                     <b>{p.full_name}</b>
                     <small>{p.note ? `${p.note} · ` : ''}{mine.length - done} open · {done} done</small>
@@ -337,6 +338,10 @@ export default function HiredTasks({ projects, userId, onBack }: { projects: Pro
                   ) : (
                     <button type="button" onClick={() => setLoginForm({ id: p.id, name: p.full_name, email: '', password: '' })}>Give login</button>
                   )}
+                  <label className={`ht-photo${photoBusy === p.id ? ' busy' : ''}`}>
+                    {photoBusy === p.id ? 'Uploading…' : p.avatar_url ? 'Change photo' : 'Add photo'}
+                    <input type="file" accept="image/*" hidden disabled={photoBusy !== null} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void uploadPhoto(p, f); }} />
+                  </label>
                   <button type="button" onClick={() => setPersonForm({ id: p.id, name: p.full_name, note: p.note ?? '' })}>Rename</button>
                   <button type="button" className="danger" onClick={() => void removePerson(p)}>Remove</button>
                 </div>
@@ -695,7 +700,6 @@ function PreviewModal({ people, tasks: allTasks, projects, initial, lockPerson, 
   }, []);
   // the preview starts from the list's filters and has its own, so what is shared can be narrowed here
   const [f, setF] = useState<HFilter>(initial);
-  const set = <K extends keyof HFilter>(k: K, v: HFilter[K]) => setF((cur) => ({ ...cur, [k]: v }));
   const today = todayISO();
   const tasks = allTasks.filter((t) => hiredMatches(t, f, people, today) && statusOk(t, f.status));
   const shown = people.filter((p) => tasks.some((t) => t.person_id === p.id));
@@ -724,9 +728,9 @@ function PreviewModal({ people, tasks: allTasks, projects, initial, lockPerson, 
         if (cancelled || !sheet.current) return;
         const who = personId && shown[0] ? '-' + shown[0].full_name.replace(/\s+/g, '-').toLowerCase() : '';
         const name = (ext: string) => `team-tasks${who}-${todayISO()}.${ext}`;
-        const pdf = new File([(await renderReceiptPdf(sheet.current, { x: 10, y: 12 })).blob], name('pdf'), { type: 'application/pdf' });
+        const pdf = new File([(await renderReceiptPdf(sheet.current, { x: 10, y: 12, compact: true })).blob], name('pdf'), { type: 'application/pdf' });
         if (cancelled || !sheet.current) return;
-        const image = new File([await renderDocumentImage(sheet.current, { x: 10, y: 12 })], name('png'), { type: 'image/png' });
+        const image = new File([await renderDocumentImage(sheet.current, { x: 10, y: 12, compact: true })], name('jpg'), { type: 'image/jpeg' });
         if (!cancelled) setMade({ key, pdf, image });
       } catch {
         if (!cancelled) setMade({ key, pdf: null, image: null });
@@ -821,49 +825,7 @@ function PreviewModal({ people, tasks: allTasks, projects, initial, lockPerson, 
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => download('image')} disabled={!ready || total === 0}>Download image</button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => void navigator.clipboard?.writeText(text).then(() => flash('Copied.'))}>Copy text</button>
         </div>
-        <div className="ht-filters ht-preview-filters" role="search" aria-label="Filter the preview">
-          <input className="ht-f-search" type="search" value={f.q} onChange={(e) => set('q', e.target.value)} placeholder="Search…" aria-label="Search" />
-          {!lockPerson && (
-            <select value={f.person} onChange={(e) => set('person', e.target.value)} aria-label="Person">
-              <option value="">All people</option>
-              {people.map((p) => <option key={p.id} value={p.id}>{p.full_name}</option>)}
-            </select>
-          )}
-          <select value={f.project} onChange={(e) => set('project', e.target.value)} aria-label="Project">
-            <option value="">All projects</option>
-            <option value="none">No project</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
-          <select value={f.status} onChange={(e) => set('status', e.target.value as HFilter['status'])} aria-label="Status">
-            <option value="open">Open</option>
-            <option value="done">Finished</option>
-            <option value="all">Open and finished</option>
-          </select>
-          <select value={f.prio} onChange={(e) => set('prio', e.target.value as HFilter['prio'])} aria-label="Priority">
-            <option value="">Any priority</option>
-            {(Object.keys(PRIORITY_LABEL) as HiredPriority[]).map((k) => <option key={k} value={k}>{PRIORITY_LABEL[k]}</option>)}
-          </select>
-          <select value={f.due} onChange={(e) => set('due', e.target.value as HFilter['due'])} aria-label="Due date">
-            <option value="">Any due status</option>
-            <option value="overdue">Overdue</option>
-            <option value="today">Due today</option>
-            <option value="week">Due in 7 days</option>
-            <option value="none">No due date</option>
-          </select>
-          <div className="ht-f-range" role="group" aria-label="Assigned date">
-            <span>Assigned</span>
-            <input type="date" value={f.aFrom} max={f.aTo || undefined} onChange={(e) => set('aFrom', e.target.value)} aria-label="Assigned from" />
-            <i>–</i>
-            <input type="date" value={f.aTo} min={f.aFrom || undefined} onChange={(e) => set('aTo', e.target.value)} aria-label="Assigned to" />
-          </div>
-          <div className="ht-f-range" role="group" aria-label="Due date range">
-            <span>Due</span>
-            <input type="date" value={f.dFrom} max={f.dTo || undefined} onChange={(e) => set('dFrom', e.target.value)} aria-label="Due from" />
-            <i>–</i>
-            <input type="date" value={f.dTo} min={f.dFrom || undefined} onChange={(e) => set('dTo', e.target.value)} aria-label="Due to" />
-          </div>
-          {narrowed && <button type="button" className="ht-f-clear" onClick={() => setF(initial)}>Reset</button>}
-        </div>
+        <HiredFilterBar value={f} onChange={(p) => setF((cur) => ({ ...cur, ...p }))} people={people} projects={projects} lockPerson={lockPerson} canClear={narrowed} onClear={() => setF(initial)} clearLabel="Reset" />
         {total > 0 && (
           <div className={`ht-preview-status${ready ? ' ok' : failed ? ' bad' : ''}`} role="status">
             {ready ? '✓ The PDF and the image are ready' : failed ? 'Could not prepare the files. ' : 'Preparing the PDF and the image…'}

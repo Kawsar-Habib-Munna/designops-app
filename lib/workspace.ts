@@ -18,8 +18,9 @@ export type WsTask = {
   projectId: string | null;
   projectName: string | null;
   checks: WsCheck[];
+  assignee?: { key: string; name: string; color: string | null; avatarUrl: string | null; hired: boolean }; // only on the admin Team page
 };
-export type WsPerson = { id: string; name: string; color: string | null; avatarUrl: string | null; kind: 'team' | 'hired'; role: string };
+export type WsPerson = { id: string; name: string; color: string | null; avatarUrl: string | null; kind: 'team' | 'hired'; role: string; isAdmin: boolean };
 export type WsData = { person: WsPerson | null; tasks: WsTask[]; problem: null | 'setup' | 'no-access' | 'error'; message?: string };
 
 export const STATUS_LABEL: Record<WsStatus, string> = { todo: 'Not started', in_progress: 'Working on it', review: 'In review', done: 'Done' };
@@ -42,11 +43,11 @@ function localDay(ts: string): string | null {
 }
 
 export async function fetchWorkspace(userId: string, metaName: string): Promise<WsData> {
-  const { data: profile } = await supabase.from('profiles').select('id, full_name, avatar_color, avatar_url, role').eq('id', userId).maybeSingle();
+  const { data: profile } = await supabase.from('profiles').select('id, full_name, avatar_color, avatar_url, role, is_admin').eq('id', userId).maybeSingle();
 
   if (profile) {
-    const p = profile as { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null; role: string | null };
-    const person: WsPerson = { id: p.id, name: p.full_name, color: p.avatar_color, avatarUrl: p.avatar_url, kind: 'team', role: p.role || 'Designer' };
+    const p = profile as { id: string; full_name: string; avatar_color: string | null; avatar_url: string | null; role: string | null; is_admin: boolean | null };
+    const person: WsPerson = { id: p.id, name: p.full_name, color: p.avatar_color, avatarUrl: p.avatar_url, kind: 'team', role: p.role || 'Designer', isAdmin: !!p.is_admin };
     const { data, error } = await supabase
       .from('tasks')
       .select('id, title, description, status, priority, due_date, assigned_date, project_id, projects(name)')
@@ -80,13 +81,66 @@ export async function fetchWorkspace(userId: string, metaName: string): Promise<
     return { person: null, tasks: [], problem: missing ? 'setup' : 'error', message: error.message };
   }
   const rows = (data as HiredTaskRow[]) ?? [];
-  const person: WsPerson = { id: userId, name: metaName || 'Welcome', color: null, avatarUrl: null, kind: 'hired', role: 'Designer' };
+  const person: WsPerson = { id: userId, name: metaName || 'Welcome', color: null, avatarUrl: null, kind: 'hired', role: 'Designer', isAdmin: false };
   const tasks: WsTask[] = rows.map((r) => ({
     id: r.id, kind: 'hired', title: r.title, description: r.description, status: r.status, priority: r.priority,
     dueDate: r.due_date, assignedDate: localDay(r.created_at), projectId: r.project_id, projectName: r.project_name,
     checks: (Array.isArray(r.checklist) ? r.checklist : []).map((c, i) => ({ key: String(i), label: c.label, done: !!c.done })),
   }));
   return { person, tasks, problem: null };
+}
+
+// ---- admin only: every person's tasks (read only). Admins can read all of these tables with their normal login.
+export type TeamMember = { key: string; name: string; role: string; color: string | null; avatarUrl: string | null; hired: boolean };
+export async function fetchTeamTasks(): Promise<{ members: TeamMember[]; tasks: WsTask[]; error: string | null }> {
+  // eslint-disable-next-line prefer-const
+  let [pr, tk, ck, hp, ht, pj] = await Promise.all([
+    supabase.from('profiles').select('id, full_name, role, avatar_color, avatar_url'),
+    supabase.from('tasks').select('id, title, description, status, priority, due_date, assigned_date, project_id, assignee_id, projects(name)').not('assignee_id', 'is', null),
+    supabase.from('checklist_items').select('id, task_id, label, is_done, position').order('position'),
+    // avatar_url on hired people needs sql/workspace.sql part 7; without it the select fails and we ask again without the photo
+    supabase.from('hired_people').select('id, full_name, avatar_url'),
+    supabase.from('hired_tasks').select('id, title, description, status, priority, due_date, person_id, project_id, checklist, created_at'),
+    supabase.from('projects').select('id, name'),
+  ]);
+  if (hp.error) hp = await supabase.from('hired_people').select('id, full_name');
+  if (pr.error) return { members: [], tasks: [], error: pr.error.message };
+  if (tk.error) return { members: [], tasks: [], error: tk.error.message };
+  const members: TeamMember[] = [
+    ...((pr.data as { id: string; full_name: string; role: string | null; avatar_color: string | null; avatar_url: string | null }[]) ?? []).map((p) => ({ key: p.id, name: p.full_name, role: p.role || 'Designer', color: p.avatar_color, avatarUrl: p.avatar_url, hired: false })),
+    // the hired tables may not exist on an older database: skip them quietly then
+    ...(hp.error ? [] : ((hp.data as { id: string; full_name: string; avatar_url?: string | null }[]) ?? []).map((p) => ({ key: p.id, name: p.full_name, role: 'Designer', color: null, avatarUrl: p.avatar_url ?? null, hired: true }))),
+  ];
+  const who = new Map(members.map((m) => [m.key, { key: m.key, name: m.name, color: m.color, avatarUrl: m.avatarUrl, hired: m.hired }]));
+  const checks = new Map<string, WsCheck[]>();
+  for (const c of (ck.data as { id: string; task_id: string; label: string; is_done: boolean }[] | null) ?? []) {
+    const list = checks.get(c.task_id) ?? [];
+    list.push({ key: c.id, label: c.label, done: c.is_done });
+    checks.set(c.task_id, list);
+  }
+  const projectName = new Map(((pj.data as { id: string; name: string }[] | null) ?? []).map((p) => [p.id, p.name]));
+  const tasks: WsTask[] = [];
+  for (const r of (tk.data as unknown as (TeamTaskRow & { assignee_id: string })[]) ?? []) {
+    const assignee = who.get(r.assignee_id);
+    if (!assignee) continue;
+    tasks.push({
+      id: r.id, kind: 'team', title: r.title, description: r.description, status: r.status, priority: r.priority,
+      dueDate: r.due_date, assignedDate: r.assigned_date, projectId: r.project_id,
+      projectName: (Array.isArray(r.projects) ? r.projects[0]?.name : r.projects?.name) ?? null, checks: checks.get(r.id) ?? [], assignee,
+    });
+  }
+  if (!ht.error) {
+    for (const r of (ht.data as { id: string; title: string; description: string | null; status: WsStatus; priority: WsPriority; due_date: string | null; person_id: string; project_id: string | null; checklist: { label: string; done: boolean }[] | null; created_at: string }[]) ?? []) {
+      const assignee = who.get(r.person_id);
+      if (!assignee) continue;
+      tasks.push({
+        id: r.id, kind: 'hired', title: r.title, description: r.description, status: r.status, priority: r.priority,
+        dueDate: r.due_date, assignedDate: localDay(r.created_at), projectId: r.project_id, projectName: r.project_id ? projectName.get(r.project_id) ?? null : null,
+        checks: (Array.isArray(r.checklist) ? r.checklist : []).map((c, i) => ({ key: String(i), label: c.label, done: !!c.done })), assignee,
+      });
+    }
+  }
+  return { members, tasks, error: null };
 }
 
 // 0-100 from the ticked steps of a task, or null when it has no steps

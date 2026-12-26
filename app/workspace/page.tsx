@@ -6,6 +6,7 @@
 //
 // Look: monday.com. Top navigation, a "Main table | Kanban" board with a Search / Filter / Sort toolbar, solid-colour
 // status and priority labels, white Kanban cards with small chips, and a detail panel that slides in from the right.
+import { driveThumbnailUrl } from '@/lib/driveUpload';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -13,11 +14,11 @@ import './workspace.css';
 import { supabase } from '@/lib/supabaseClient';
 import { useSession } from '@/lib/useSession';
 import {
-  fetchWorkspace, setCheckDone, setTaskDone, setTaskStatus, checksProgress, PRIORITY_LABEL, STATUS_LABEL,
+  fetchWorkspace, fetchTeamTasks, setCheckDone, setTaskDone, setTaskStatus, checksProgress, PRIORITY_LABEL, STATUS_LABEL,
   type WsCheck, type WsData, type WsStatus, type WsTask,
 } from '@/lib/workspace';
 
-type View = { kind: 'home' } | { kind: 'tasks' } | { kind: 'projects' } | { kind: 'project'; id: string };
+type View = { kind: 'home' } | { kind: 'tasks' } | { kind: 'projects' } | { kind: 'project'; id: string } | { kind: 'team' };
 type GroupKey = 'overdue' | 'today' | 'week' | 'later' | 'none' | 'done';
 type HomeTab = 'upcoming' | 'overdue' | 'done';
 type Mode = 'table' | 'kanban' | 'gantt';
@@ -58,6 +59,44 @@ function shiftISO(iso: string, days: number) {
   d.setDate(d.getDate() + days);
   return localISO(d);
 }
+// the Date filter: which day field to look at, and a ready-made range (or the person's own from/to)
+type DateBy = 'due' | 'assigned';
+type DateKey = 'any' | 'today' | 'tomorrow' | 'week' | 'next7' | 'month' | 'none' | 'custom';
+type DateFilter = { by: DateBy; key: DateKey; from: string; to: string };
+const NO_DATE_FILTER: DateFilter = { by: 'due', key: 'any', from: '', to: '' };
+const DATE_PRESETS: { value: DateKey; label: string }[] = [
+  { value: 'any', label: 'Any date' }, { value: 'today', label: 'Today' }, { value: 'tomorrow', label: 'Tomorrow' }, { value: 'week', label: 'This week' },
+  { value: 'next7', label: 'Next 7 days' }, { value: 'month', label: 'This month' }, { value: 'none', label: 'No date' },
+];
+function dateRange(f: DateFilter, today: string): [string, string] | null {
+  if (f.key === 'today') return [today, today];
+  if (f.key === 'tomorrow') return [shiftISO(today, 1), shiftISO(today, 1)];
+  if (f.key === 'next7') return [today, shiftISO(today, 6)];
+  if (f.key === 'week') {
+    const dow = (new Date(today + 'T00:00:00').getDay() + 6) % 7; // Monday = 0
+    return [shiftISO(today, -dow), shiftISO(today, 6 - dow)];
+  }
+  if (f.key === 'month') {
+    const d = new Date(today + 'T00:00:00');
+    return [localISO(new Date(d.getFullYear(), d.getMonth(), 1)), localISO(new Date(d.getFullYear(), d.getMonth() + 1, 0))];
+  }
+  if (f.key === 'custom') return [f.from, f.to];
+  return null;
+}
+function dateMatches(t: WsTask, f: DateFilter, today: string): boolean {
+  if (f.key === 'any') return true;
+  const d = f.by === 'due' ? t.dueDate : t.assignedDate;
+  if (f.key === 'none') return !d;
+  const r = dateRange(f, today);
+  if (!r || !d) return !d ? false : true;
+  return (!r[0] || d >= r[0]) && (!r[1] || d <= r[1]);
+}
+function dateLabel(f: DateFilter): string {
+  if (f.key === 'any') return 'Date';
+  const base = f.key === 'custom' ? [f.from && niceDate(f.from), f.to && niceDate(f.to)].filter(Boolean).join(' – ') || 'Custom' : DATE_PRESETS.find((p) => p.value === f.key)?.label ?? 'Date';
+  return f.by === 'assigned' ? `Assigned: ${base}` : base;
+}
+
 function niceDate(iso: string) {
   return new Date(iso + 'T00:00:00').toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
@@ -106,11 +145,27 @@ function initials(name: string) {
 }
 
 // thin outline icons, like monday's
+// a round profile picture, or the person's initials on their colour when there is no picture
+function Face({ name, color, url, small }: { name: string; color: string | null; url: string | null; small?: boolean }) {
+  const [failed, setFailed] = useState(false);
+  const cls = `ws-avatar${small ? ' sm' : ''}`;
+  if (url && !failed) {
+    return (
+      <span className={cls} aria-hidden="true">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={driveThumbnailUrl(url)} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
+      </span>
+    );
+  }
+  return <span className={cls} style={color ? { background: color } : undefined} aria-hidden="true">{initials(name)}</span>;
+}
+
 function Icon({ d, size = 18 }: { d: string; size?: number }) {
   return <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" dangerouslySetInnerHTML={{ __html: d }} />;
 }
 const I = {
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.3c2.1.7 3.5 2.6 3.5 5.7"/>',
   tasks: '<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>',
   grid: '<rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/>',
   chev: '<path d="m6 9 6 6 6-6"/>',
@@ -146,6 +201,9 @@ export default function WorkspacePage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [collapsed, setCollapsed] = useState<Set<GroupKey>>(new Set(['done']));
   const [error, setError] = useState<string | null>(null);
+  const [team, setTeam] = useState<Awaited<ReturnType<typeof fetchTeamTasks>> | null>(null);
+  const [teamPick, setTeamPick] = useState('all');
+  const [dateF, setDateF] = useState<DateFilter>(NO_DATE_FILTER);
 
   const metaName = (user?.user_metadata as { full_name?: string } | undefined)?.full_name ?? '';
 
@@ -165,6 +223,20 @@ export default function WorkspacePage() {
     };
   }, [user, metaName]);
 
+  // admins: load everyone's tasks the first time the Team page opens
+  const isAdmin = !!data?.person?.isAdmin;
+  const onTeam = view.kind === 'team';
+  useEffect(() => {
+    if (!isAdmin || !onTeam || team) return;
+    let off = false;
+    fetchTeamTasks().then((d) => {
+      if (!off) setTeam(d);
+    });
+    return () => {
+      off = true;
+    };
+  }, [isAdmin, onTeam, team]);
+
   // signed out (or signing out): go to the workspace login page
   useEffect(() => {
     if (!sessionLoading && !user) router.replace('/workspace/sign-in');
@@ -182,12 +254,14 @@ export default function WorkspacePage() {
 
   const today = localISO();
   const tasks = useMemo(() => data?.tasks ?? [], [data]);
-  const selected = tasks.find((t) => t.id === selectedId) ?? null;
+  const readOnly = view.kind === 'team'; // the admin Team page only looks, it never changes anything
+  const selected = (readOnly ? team?.tasks ?? [] : tasks).find((t) => t.id === selectedId) ?? null;
 
   function patchTask(id: string, fn: (t: WsTask) => WsTask) {
     setData((prev) => (prev ? { ...prev, tasks: prev.tasks.map((t) => (t.id === id ? fn(t) : t)) } : prev));
   }
   async function toggleDone(task: WsTask) {
+    if (readOnly) return;
     const done = task.status !== 'done';
     setError(null);
     patchTask(task.id, (t) => ({ ...t, status: done ? 'done' : 'todo', checks: done ? t.checks.map((c) => ({ ...c, done: true })) : t.checks }));
@@ -199,6 +273,7 @@ export default function WorkspacePage() {
   }
   // move a task to another status (dragging a card to a lane, or picking a status from a menu)
   async function moveTask(task: WsTask, status: WsStatus) {
+    if (readOnly) return;
     if (task.status === status) return;
     setError(null);
     patchTask(task.id, (t) => ({ ...t, status, checks: status === 'done' ? t.checks.map((c) => ({ ...c, done: true })) : t.checks }));
@@ -209,6 +284,7 @@ export default function WorkspacePage() {
     }
   }
   async function toggleCheck(task: WsTask, check: WsCheck) {
+    if (readOnly) return;
     const done = !check.done;
     setError(null);
     patchTask(task.id, (t) => ({ ...t, checks: t.checks.map((c) => (c.key === check.key ? { ...c, done } : c)) }));
@@ -273,6 +349,7 @@ export default function WorkspacePage() {
     { v: { kind: 'home' }, label: 'Home', icon: I.home },
     { v: { kind: 'tasks' }, label: 'My tasks', icon: I.tasks, count: open.length },
     { v: { kind: 'projects' }, label: 'Projects', icon: I.grid },
+    ...(isAdmin ? [{ v: { kind: 'team' } as View, label: 'Team', icon: I.team }] : []),
   ];
   const isOn = (v: View) => v.kind === view.kind || (v.kind === 'projects' && view.kind === 'project');
 
@@ -346,11 +423,18 @@ export default function WorkspacePage() {
     </div>
   );
 
+  // admin Team page: one filter entry per person (hired people included), with how many tasks they have
+  const teamPeople = (team?.members ?? [])
+    .map((m) => ({ m, n: (team?.tasks ?? []).filter((t) => t.assignee?.key === m.key).length }))
+    .filter((x) => x.n > 0)
+    .sort((x, y) => y.n - x.n || x.m.name.localeCompare(y.m.name));
+
   const board = (list: WsTask[], showProject: boolean) => {
     const q = query.trim().toLowerCase();
     const shown = list
       .filter((t) => (statusFilter === 'all' ? true : statusFilter === 'overdue' ? t.status !== 'done' && !!t.dueDate && t.dueDate < today : t.status === statusFilter))
-      .filter((t) => !q || `${t.title} ${t.projectName ?? ''}`.toLowerCase().includes(q));
+      .filter((t) => dateMatches(t, dateF, today))
+      .filter((t) => !q || `${t.title} ${t.projectName ?? ''} ${t.assignee?.name ?? ''}`.toLowerCase().includes(q));
     const counts = LANES.map((l) => ({ ...l, n: shown.filter((t) => t.status === l.key).length })).filter((l) => l.n > 0);
     return (
       <>
@@ -366,6 +450,13 @@ export default function WorkspacePage() {
             icon={I.filter} label="Filter" active={statusFilter !== 'all'} value={statusFilter} onPick={setStatusFilter}
             options={[{ value: 'all', label: 'All tasks' }, { value: 'overdue', label: 'Overdue' }, ...LANES.map((l) => ({ value: l.key as StatusFilter, label: STATUS_LABEL[l.key] }))]}
           />
+          {readOnly && (
+            <Menu
+              icon={I.team} label={teamPick === 'all' ? 'Person' : teamPeople.find((x) => x.m.key === teamPick)?.m.name.split(' ')[0] ?? 'Person'} active={teamPick !== 'all'} value={teamPick} onPick={setTeamPick}
+              options={[{ value: 'all', label: `Everyone (${team?.tasks.length ?? 0})` }, ...teamPeople.map((x) => ({ value: x.m.key, label: `${x.m.name}${x.m.hired ? ' (hired)' : ''} (${x.n})` }))]}
+            />
+          )}
+          <DateMenu value={dateF} onChange={setDateF} />
           <Menu
             icon={I.sort} label="Sort" active={sortBy !== 'due'} value={sortBy} onPick={setSortBy}
             options={[{ value: 'due', label: 'Due date' }, { value: 'priority', label: 'Priority' }, { value: 'name', label: 'Name' }]}
@@ -414,14 +505,14 @@ export default function WorkspacePage() {
   const homeList = homeTab === 'upcoming' ? hOpen.filter((t) => groupOf(t, today) !== 'overdue').sort(byUrgency) : homeTab === 'overdue' ? [...hOverdue].sort(byUrgency) : hDone;
 
   return (
-    <div className="ws-root">
+    <div className={`ws-root${readOnly ? ' ws-ro' : ''}`}>
       <header className="ws-top">
         <div className="ws-top-in">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img className="ws-mlogo" src="/nav-logo-mark.svg" alt="Flow53" />
           <label className="ws-gsearch"><Icon d={I.search} size={17} /><input type="search" value={query} onChange={(e) => globalSearch(e.target.value)} placeholder="Search for anything…" aria-label="Search tasks" /></label>
           <div className="ws-me">
-            <span className="ws-avatar" style={person?.color ? { background: person.color } : undefined} aria-hidden="true">{initials(name)}</span>
+            <Face name={name} color={person?.color ?? null} url={person?.avatarUrl ?? null} />
             <span className="ws-me-name"><b>{name}</b><small>{person?.role || 'Designer'}</small></span>
             <button type="button" className="ws-icon-btn" onClick={() => void supabase.auth.signOut()} title="Sign out" aria-label="Sign out"><Icon d={I.out} size={17} /></button>
           </div>
@@ -607,6 +698,19 @@ export default function WorkspacePage() {
                 </>
               )}
 
+              {view.kind === 'team' && isAdmin && (() => {
+                if (!team) return <p className="ws-muted">Loading the team…</p>;
+                if (team.error) return <div className="ws-card ws-empty"><p>{team.error}</p></div>;
+                const picked = teamPick === 'all' ? team.tasks : team.tasks.filter((t) => t.assignee?.key === teamPick);
+                const oN = picked.filter((t) => t.status !== 'done').length;
+                return (
+                  <>
+                    <div className="ws-bh"><h1>Team tasks</h1><p>{oN} open · {picked.length - oN} done · view only</p></div>
+                    {board(picked, true)}
+                  </>
+                );
+              })()}
+
               {view.kind === 'projects' && (
                 <>
                   <div className="ws-bh"><h1>Projects</h1><p>{projects.length} {projects.length === 1 ? 'project' : 'projects'} · {tasks.length} {tasks.length === 1 ? 'task' : 'tasks'}</p></div>
@@ -682,6 +786,7 @@ export default function WorkspacePage() {
               )}
 
               <div className="ws-props">
+                {selected.assignee && <div className="ws-prop"><span className="ws-prop-k"><Icon d={I.team} size={16} />Person</span><span className="ws-prop-v">{selected.assignee.name}{selected.assignee.hired ? ' (hired)' : ''}</span></div>}
                 <div className="ws-prop"><span className="ws-prop-k"><Icon d={I.flag} size={16} />Priority</span><span className="ws-prop-v"><span className={`ws-label prio-${selected.priority}`}>{PRIORITY_LABEL[selected.priority]}</span></span></div>
                 <div className="ws-prop"><span className="ws-prop-k"><Icon d={I.tasks} size={16} />Status</span><span className="ws-prop-v"><StatusPick status={selected.status} allowed={allowed} variant="field" onPick={(st) => void moveTask(selected, st)} /></span></div>
                 <div className="ws-prop"><span className="ws-prop-k"><Icon d={I.clock} size={16} />Assigned</span><span className="ws-prop-v"><span className="ws-date">{selected.assignedDate ? fullDate(selected.assignedDate) : '—'}</span></span></div>
@@ -718,6 +823,46 @@ export default function WorkspacePage() {
               )}
             </div>
           </aside>
+        </>
+      )}
+    </div>
+  );
+}
+
+// the Date filter button: pick due or assigned date, a ready-made range, or your own from / to days
+function DateMenu({ value, onChange }: { value: DateFilter; onChange: (f: DateFilter) => void }) {
+  const [openMenu, setOpenMenu] = useState(false);
+  const active = value.key !== 'any';
+  return (
+    <div className="ws-menu">
+      <button type="button" className={`ws-tbtn${active ? ' on' : ''}`} onClick={() => setOpenMenu((o) => !o)} aria-haspopup="dialog" aria-expanded={openMenu}>
+        <Icon d={I.cal} size={17} />{dateLabel(value)}{active && <i className="ws-tbtn-dot" />}<Icon d={I.chev} size={14} />
+      </button>
+      {openMenu && (
+        <>
+          <button type="button" className="ws-menu-scrim" aria-label="Close menu" onClick={() => setOpenMenu(false)} />
+          <div className="ws-menu-list ws-date-pop" role="dialog" aria-label="Filter by date">
+            <div className="ws-date-by" role="tablist" aria-label="Which date">
+              {(['due', 'assigned'] as const).map((b) => (
+                <button type="button" key={b} role="tab" aria-selected={value.by === b} className={value.by === b ? 'on' : ''} onClick={() => onChange({ ...value, by: b })}>{b === 'due' ? 'Due date' : 'Assigned date'}</button>
+              ))}
+            </div>
+            <ul>
+              {DATE_PRESETS.map((o) => (
+                <li key={o.value}>
+                  <button type="button" className={value.key === o.value ? 'on' : ''} onClick={() => { onChange({ ...value, key: o.value }); setOpenMenu(false); }}>
+                    <span>{o.label}</span>{value.key === o.value && <Icon d={I.check} size={15} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <div className={`ws-date-range${value.key === 'custom' ? ' on' : ''}`}>
+              <span>Between</span>
+              <input type="date" value={value.from} max={value.to || undefined} aria-label="From" onChange={(e) => onChange({ ...value, key: 'custom', from: e.target.value })} />
+              <input type="date" value={value.to} min={value.from || undefined} aria-label="To" onChange={(e) => onChange({ ...value, key: 'custom', to: e.target.value })} />
+            </div>
+            {active && <button type="button" className="ws-date-clear" onClick={() => { onChange(NO_DATE_FILTER); setOpenMenu(false); }}>Clear date filter</button>}
+          </div>
         </>
       )}
     </div>
@@ -789,6 +934,7 @@ function TaskRow({ task, today, showProject, active, allowed, onStatus, onOpen, 
         </button>
         <button type="button" className="ws-task-title" onClick={onOpen}>
           <span>{task.title}</span>
+          {task.assignee && <span className="ws-task-who"><Face name={task.assignee.name} color={task.assignee.color} url={task.assignee.avatarUrl} small />{task.assignee.name}</span>}
           <span className="ws-m-meta">
             {showProject && task.projectName && <span>{task.projectName}</span>}
             <span className={`ws-due ${due.tone}`}>{due.text}</span>
@@ -932,6 +1078,7 @@ function KCard({ task, today, showProject, active, dragging, allowed, onStatus, 
         {task.dueDate && <span className={`ws-dchip ${due.tone}`}><Icon d={I.cal} size={14} />{due.text}</span>}
         {task.priority !== 'normal' && <span className={`ws-pchip prio-${task.priority}`}>{PRIORITY_LABEL[task.priority]}</span>}
       </div>
+      {task.assignee && <div className="ws-kproj"><span className="ws-task-who"><Face name={task.assignee.name} color={task.assignee.color} url={task.assignee.avatarUrl} small />{task.assignee.name}</span></div>}
       {showProject && task.projectName && <div className="ws-kproj"><span className="ws-chip" style={{ ['--c' as string]: projectColor(task.projectId ?? task.projectName) }}>{task.projectName}</span></div>}
       {task.checks.length > 0 && <div className="ws-kfoot"><Icon d={I.steps} size={15} /><span>{ticked}/{task.checks.length}</span></div>}
     </article>

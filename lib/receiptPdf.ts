@@ -7,11 +7,12 @@ const MARGIN_X = 25.4; // the standard document margin: 1 inch (2.54 cm) on ever
 const MARGIN_Y = 25.4;
 
 // html2canvas capture of an on-page document, always in light colours
-async function captureDocument(node: HTMLElement): Promise<HTMLCanvasElement> {
+// compact = a smaller capture (scale 1.5, still sharp for text) that is saved as JPEG: a long task list was ~65 MB as PNG pages
+async function captureDocument(node: HTMLElement, compact = false): Promise<HTMLCanvasElement> {
   const { default: html2canvas } = await import('html2canvas');
   return Promise.race([
     html2canvas(node, {
-      scale: 2,
+      scale: compact ? 1.5 : 2,
       backgroundColor: '#ffffff',
       useCORS: true,
       imageTimeout: 15000,
@@ -71,27 +72,67 @@ function collectBreaks(node: HTMLElement, canvas: HTMLCanvasElement): number[] {
   return [...tops].sort((a, b) => a - b);
 }
 
-// a PNG of the document: the first A4 page (a receipt fits on one), or the whole tall image if it runs longer
-export async function renderDocumentImage(node: HTMLElement, margins?: { x?: number; y?: number }): Promise<Blob> {
-  const canvas = await captureDocument(node);
+// Compact mode keeps a file under maxBytes (default 2.5 MB): it tries a good quality first, then steps the JPEG quality and the
+// picture size down until the file fits. Text stays readable down to the last step.
+const COMPACT_STEPS = [{ f: 1, q: 0.75 }, { f: 0.9, q: 0.62 }, { f: 0.8, q: 0.5 }, { f: 0.7, q: 0.42 }, { f: 0.6, q: 0.35 }];
+const COMPACT_MAX = 2.5 * 1024 * 1024;
+const MAX_IMAGE_SIDE = 12000; // browsers refuse very tall canvases
+
+function scaledCanvas(c: HTMLCanvasElement, f: number): HTMLCanvasElement {
+  if (f >= 1) return c;
+  const out = document.createElement('canvas');
+  out.width = Math.max(1, Math.round(c.width * f));
+  out.height = Math.max(1, Math.round(c.height * f));
+  const ctx = out.getContext('2d');
+  if (!ctx) throw new Error('canvas');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(c, 0, 0, out.width, out.height);
+  return out;
+}
+function canvasBlob(c: HTMLCanvasElement, type: string, q?: number): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => c.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image'))), type, q));
+}
+
+// an image of the document: the first A4 page (a receipt fits on one), or the whole tall image if it runs longer
+export async function renderDocumentImage(node: HTMLElement, margins?: { x?: number; y?: number; compact?: boolean; maxBytes?: number }): Promise<Blob> {
+  const compact = !!margins?.compact;
+  const canvas = await captureDocument(node, compact);
   const pages = composeA4Pages(canvas, collectBreaks(node, canvas), margins?.x ?? MARGIN_X, margins?.y ?? MARGIN_Y);
   const target = pages.length === 1 ? pages[0] : canvas;
-  return new Promise<Blob>((resolve, reject) => {
-    target.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('image'))), 'image/png');
-  });
+  if (!compact) return canvasBlob(target, 'image/png');
+  const limit = margins?.maxBytes ?? COMPACT_MAX;
+  const cap = Math.min(1, MAX_IMAGE_SIDE / Math.max(target.width, target.height));
+  let blob = await canvasBlob(target, 'image/jpeg', 0.75);
+  for (const step of COMPACT_STEPS) {
+    blob = await canvasBlob(scaledCanvas(target, Math.min(step.f, cap)), 'image/jpeg', step.q);
+    if (blob.size <= limit) break;
+  }
+  return blob;
 }
 
 // margins are in mm; the default is the standard 1 inch used by receipts. Wide statements pass smaller ones.
-export async function renderReceiptPdf(node: HTMLElement, margins?: { x?: number; y?: number }): Promise<{ blob: Blob; pages: string[] }> {
-  const [{ default: jsPDF }, canvas] = await Promise.all([import('jspdf'), captureDocument(node)]);
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const pages: string[] = [];
-  composeA4Pages(canvas, collectBreaks(node, canvas), margins?.x ?? MARGIN_X, margins?.y ?? MARGIN_Y).forEach((page, n) => {
-    const data = page.toDataURL('image/png');
-    if (n > 0) pdf.addPage();
-    // each image already is a whole A4 page (margins included), so it fills the sheet edge to edge
-    pdf.addImage(data, 'PNG', 0, 0, PAGE_W, PAGE_H);
-    pages.push(data);
-  });
-  return { blob: pdf.output('blob'), pages };
+export async function renderReceiptPdf(node: HTMLElement, margins?: { x?: number; y?: number; compact?: boolean; maxBytes?: number }): Promise<{ blob: Blob; pages: string[] }> {
+  const compact = !!margins?.compact;
+  const [{ default: jsPDF }, canvas] = await Promise.all([import('jspdf'), captureDocument(node, compact)]);
+  const sheets = composeA4Pages(canvas, collectBreaks(node, canvas), margins?.x ?? MARGIN_X, margins?.y ?? MARGIN_Y);
+  const limit = margins?.maxBytes ?? COMPACT_MAX;
+  const steps = compact ? COMPACT_STEPS : [{ f: 1, q: 1 }];
+  let result: { blob: Blob; pages: string[] } | null = null;
+  for (const step of steps) {
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pages: string[] = [];
+    sheets.forEach((page, n) => {
+      const data = compact ? scaledCanvas(page, step.f).toDataURL('image/jpeg', step.q) : page.toDataURL('image/png');
+      if (n > 0) pdf.addPage();
+      // each image already is a whole A4 page (margins included), so it fills the sheet edge to edge
+      if (compact) pdf.addImage(data, 'JPEG', 0, 0, PAGE_W, PAGE_H, undefined, 'FAST');
+      else pdf.addImage(data, 'PNG', 0, 0, PAGE_W, PAGE_H);
+      pages.push(data);
+    });
+    result = { blob: pdf.output('blob'), pages };
+    if (result.blob.size <= limit) break;
+  }
+  return result as { blob: Blob; pages: string[] };
 }
